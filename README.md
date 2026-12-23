@@ -1,24 +1,177 @@
 # FNaF World 2: Shattered Flipside
 
-A long-form, zero-dependency, browser-based Party RPG inspired by the original **FNaF World** — featuring the **Halloween Update (Pumpkin Patch + Jack-O-King)** AND **Christmas Update (Santa's Toyland + Frost-Krampus)** active simultaneously, a **12-node Skill Tree** (Striker / Guardian / Flipside branches), **85 original & AI-generated art assets**, **20 interconnected regions**, **8 Core Clocks** (with an animated Clocktower), **30 playable animatronics**, **Team 1 / Team 2 mid-battle swapping**, **random walking chance encounters**, **real "NEW CHALLENGER!" boss duels**, **2 playable mini-games** (DeeDee's Fishing Pier + **Cupcake Dash Arcade**), **3 Glitch Tree shortcuts**, **14 Chips**, **11 upgradable Bytes (Lv 1 → Lv 3)**, **18 Bosses**, **6 Side Quests**, a **6-Round Coliseum Boss Rush**, **Hard Mode**, **Active/Wait ATB toggle**, **Bestiary**, **19 Trophies**, **8 Memory Logs**, and **3 Distinct Endings**.
+A massive, zero-dependency, full-page browser Party RPG inspired by the original **FNaF World** — built with plain HTML/CSS/JS (no build step required), featuring **20 interconnected regions**, **30 playable animatronics**, **50 endings × 5 difficulty modes (= 250 ending variants)**, **Halloween & Christmas updates active simultaneously**, a **visual SVG 12-node Skill Tree**, a **Character Skin Gacha (15 skins × 30 heroes = 450 collectibles)**, **real local music & boosted airhorn flashbang**, **45 spliced video ads**, a **live Save-Synced Wiki**, a **Home Hub**, a **simulated Gredex storefront**, **Hardcore & Nuzlocke modes**, a **GTA-style WASTED defeat screen**, and **Old Man Ramble** (a 200-line locked dialogue NPC).
+
+---
+
+## Pages Included
+| Page | Description |
+| :--- | :--- |
+| **`index.html`** | Full-page (`100vw × 100svh`) playable game with title attract canvas, overworld, ATB battle engine, mini-games, Skin Gacha, video ads, and modals. |
+| **`home.html`** | Navigation hub linking straight between the Game, Complete Wiki, and Gredex storefront. |
+| **`wiki.html`** | Complete auto-generated encyclopedia covering Heroes, Zones, Enemies & Bosses, Chips, Bytes, Items, Skill Tree, Skins & Gacha, Clocks, Logs, Quests, Coliseum, Trophies, all 50 Endings / 250 Variants, and Guides — with **"What it does"** effects, **"Where to find"** locations, live search, a **Save Slot Selector** (`Slot 1–3`), progress bars, and `All / Completed / Missing` filters! |
+| **`gredex.html`** | Simulated Tebex-inspired storefront checkout page linked from the in-game Store (no real payments). |
+
+---
+
+## Quick Feature Overview
+- **30 Playable Animatronics:** Classics, Toys, Withereds, Phantoms, Nightmares, Funtimes, Shadow Bonnie, Gold Freddy, **Halloween** (`Jack-O-Bonnie`, `Nightmarionne`, `Grim Foxy`), and **Christmas** (`Santa Freddy`, `Frost Bonnie`, `Elf Chica`).
+- **20 Interconnected Zones:** Sunny overworlds, Sub-Tunnels, Red Lake, Pinwheel Circus Coliseum, seasonal zones, secret Sub-Level 4, and Flipside Core.
+- **31 Enemies & 18 Bosses:** Including `NULL-BEAR` (Final Boss), `Redbear-0` (Secret Boss), `Jack-O-King`, and `Frost-Krampus` with Phase 2 Overdrive mechanics.
+- **8 Core Clocks & 8 Memory Logs:** Animated Clocktower in Fazbear Hills + story archives unlocking the True Ending.
+- **12-Node Visual Skill Tree:** 3 branches (**Striker** / **Guardian** / **Flipside**) × 4 tiers with SVG connector lines.
+- **Character Skin Gacha (`Party → Skin Gacha`):** **15 skins** across 4 rarities (Common / Rare / Epic / Legendary, including animated rainbow/cosmic skins) × **30 heroes** = **450 collectibles**, visible in overworld, battles, portraits, and roster thumbs!
+- **14 Chips, 11 Upgradable Bytes (`Lv 1 → Lv 5`), & 12 Items:** Including the buffed **`Find: Heroes`** chip (`20% → 65%` Challenger duel odds + `+10%` party SPD).
+- **50 Endings × 5 Difficulty Modes = 250 Ending Variants** tracked per save slot in both game & Wiki.
+- **19 Trophies / Achievements** + **Bestiary** + **6 Auto-Tracked Side Quests** + **6-Round Coliseum Boss Rush**.
+- **2 Playable Mini-Games:** **DeeDee's Fishing Pier** (Lilygear Lake — catch the Red Pearl!) and **Cupcake Dash Arcade** (Pinwheel Funhouse cabinet or Pause Menu).
+- **93 Visual Assets:** `59` transparent PNG sprites, `14` painted biome battle backdrops, and `20` overworld tile/prop/bush PNGs.
+- **Custom Audio (`sounds/`):** Looping `gameplay music.m4a`, looping `boss music.m4a`, and a **4.5× Web Audio–boosted `very loud airhorn.m4a`** (with music ducking & synth fallback) blasted during the `"A NEW CHALLENGER HAS ARRIVED!"` flashbang!
+- **45 Real Video Ads (`assets/ads/`):** 5-second unskippable random spliced `.mp4` clips triggered on clicks (with `🔊 Audio On / 🔇 Unmute Ad` toggle, auto-paused game music, and a toggle in Settings / Store to disable).
+- **Old Man Ramble (200-Line Locked NPC):** Located in Fazbear Hills `(8, 9)` with a bouncing `200!` marker — locks you in an unskippable 200-line monologue (`Escape`, HUD, canvas & ads blocked). Survive all 200 lines for **`+500 Faz Tokens` & `+1 Skill Point`**!
+
+---
 
 ## How to Run
-- **Easiest:** Double-click `index.html` to open it directly in any modern browser. No build step or server required!
-- Or run a local server: `python -m http.server 8000` and open `http://localhost:8000`.
+- **GitHub Pages / Hosted:** Open `index.html` (or `home.html` / `wiki.html`) directly on your hosted site — all art, 45 video ads, and 3 audio tracks are included in the repository.
+- **Local Server (recommended for video/audio autoplay):**
+  ```powershell
+  python -m http.server 8765 --bind 127.0.0.1
+  ```
+  Then open `http://127.0.0.1:8765/index.html` (or `home.html` / `wiki.html`).
+- **Direct File:** You can also double-click `index.html` directly since all scripts are ordered classic `<script>` tags with zero build step (audio decoding works best via a local HTTP server).
+
+---
 
 ## Controls
-- **Move:** `WASD` / `Arrow Keys`, or click/tap directly on the map.
-- **Interact:** `Space` / `Enter` / `E` (or click NPCs, chests, terminals, portals, beacons, bosses).
-- **Party / Chips / Upgradable Bytes / Side Quests / Trophies & Bestiary:** `P`
-- **World Map & Fast-Travel Warp:** `M`
-- **Pause Menu:** `Esc`
-- **In Battle:** Click move buttons or press `1` / `2` / `3`. Click an enemy or press `Left` / `Right` (`A` / `D`) to aim.
+| Action | Key / Input |
+| :--- | :--- |
+| **Move** | `WASD` / `Arrow Keys`, or click/tap directly on the map |
+| **Sprint** | Hold `Shift` or toggle HUD **Sprint** button (`5.4 → 9.4` tiles/sec) |
+| **Interact** | `Space` / `Enter` / `E` (or click NPCs, chests, terminals, portals, beacons, bosses) |
+| **Party / Skills / Gacha / Chips / Bytes / Items / Logs / Quests** | `P` |
+| **World Map & Fast-Travel Warp** | `M` |
+| **Fullscreen** | `F` or HUD **Full** button |
+| **Pause / Settings Menu** | `Esc` |
+| **Developer Cheat Menu** | `F9` or Menu → Cheat Menu (password: **`PASSWORD`**) |
+| **Battle Moves** | Click move buttons or press `1` / `2` / `3` |
+| **Aim Target** | Click enemy or press `Left` / `Right` (`A` / `D`) |
+| **Swap Team 1 / Team 2** | `Tab` / `Q` or click **Swap** button |
 
-## Expanded World & Progression
-- **18 Connected Zones:** Fazbear Hills, Choppy's Woods, Sub-Tunnel Alpha, Dusting Fields, **Frozen Cavern**, Lilygear Lake, **Pearl Grotto**, Red Lake, Pinwheel Funhouse, Pinwheel Circus (**6-Round Coliseum**), **Clockwork Maze**, Blacktomb Yard, **Crypted Mausoleum**, The Deep Mine (3-Beacon Seal), **Sub-Tunnel Beta**, **Geist Lair**, Sub-Level 4, and Flipside Core.
-- **8 Core Clocks:** Spring, Ember, Frost, Neon, Brass, Dusk, Hollow, and Void Clocks unlock the Flipside Core finale.
-- **Hard Mode:** Toggle `Mode: Normal` / `Mode: Hard ★` on the Title Screen for tougher bosses and +50% XP/Tokens!
-- **Byte Upgrades:** Spend Faz Tokens inside `Party → Bytes` to upgrade owned Bytes from Lv1 → Lv3.
-- **Side Quests:** Track and claim 6 quests inside `Party → Story & Logs` for big Token, Chip, and Byte rewards.
-- **Random Challengers:** Winning battles can trigger a surprise `"NEW CHALLENGER!"` unlock encounter (boosted by the *Find: Heroes* Chip!).
-- **3 Endings:** Normal (*Hard Reset*), True (*Patch Applied*, 3+ Memory Logs), and Secret (*Sub-Level 4 / O.M.C.*, Red Pearl → Redbear-0).
+---
+
+## Difficulty Modes (Dropdown on Title Screen & Pause Menu)
+Pick directly from the **Mode / Diff** `<select>` dropdown:
+1. **Normal** — Standard adventure balance.
+2. **Hard ★** — Regular foes: `1.85×` HP, `1.65×` ATK, `1.3×` DEF, `1.25×` SPD. Bosses: `2.15×` HP, `1.8×` ATK, `1.35×` DEF, `1.3×` SPD, Phase 2 at `60%` HP (+12% heal, instant AoE DEF-down shockwave, 30% follow-up strike), `1.28×` enemy ATB, `18%` enemy crit, `72%` status chance, `45%` flee chance, **`2.0×` XP & Tokens**, and **+1 bonus SP per boss**.
+3. **Hardcore 💀** — Hard Mode scaling + **permanent save deletion** on full party wipe (after the GTA-style `WASTED` screen).
+4. **Nuzlocke ☠** — Fallen animatronics **permanently die** (`deadChars[]`); `Auto-Gift`, revives, and fountains cannot bring them back.
+5. **HC+Nuzlocke 💀☠** — Hardcore + Nuzlocke combined for maximum challenge!
+
+Each of the **50 endings** tracks a separate variant badge for each of the **5 difficulty modes** (`250` total variants).
+
+---
+
+## Battle System & Team Swapping
+- **Active vs Wait ATB:** Active (real-time, like original FNaF World) is on by default; toggle `Wait` inside Menu (`Esc`).
+- **Mid-Battle Tag Team (`Swap` / `Tab` / `Q`):** Switch between Team 1 and Team 2 with ~62–80% starting ATB.
+- **Auto-Swap on Wipe:** If **Team 2 wipes** (all active allies hit `0 HP`), the battle automatically syncs the KO'd team and **swaps back to surviving Team 1** (prioritizing `activeParty` with preserved HP) instead of triggering an instant loss! `WASTED` only fires when **zero living heroes remain across both teams**. In non-Nuzlocke modes, winning a battle revives KO'd reserve teammates to `1 HP`.
+- **Random Walking Chance Encounters & New Challengers:** Toggleable in Menu (`Esc`). Winning battles can trigger a full-screen `"A NEW CHALLENGER HAS ARRIVED!"` flashbang + **4.5× boosted airhorn**, leading into a boss-tier unlock duel (`20%` base odds, **`65%`** with the *Find: Heroes* chip!).
+- **GTA-Style `WASTED` Screen:** Plays on full team wipe with `wasted` bass-drop SFX, grayscale zoom animation, and Hardcore save wipe if enabled.
+
+---
+
+## World Regions (20 Connected Zones)
+1. **Fazbear Hills** *(Act I)* — Spawn, Fredbear, Lolbit Shop, **Old Man Ramble (200-line NPC)**, Clocktower, Glitch-Hopper (Spring Clock), Healing Fountain, Glitch Tree → Sub-Tunnel Alpha.
+2. **Pumpkin Patch** *(Halloween)* — Active simultaneously north of Fazbear Hills; **Jack-O-King** (`Pumpkin Crown`) & Halloween recruits.
+3. **Santa's Toyland** *(Christmas)* — Active simultaneously north of Fazbear Hills; **Frost-Krampus** (`Star Ornament`) & Christmas recruits.
+4. **Choppy's Woods** *(Act II)* — Timberjaw (Ember Clock), Glitch Tree → Red Lake.
+5. **Sub-Tunnel Alpha** — Classic green wireframe secret tunnel.
+6. **Dusting Fields** — *Find: Heroes* chest `(17, 2)`, Glitch Tree → Pinwheel Circus.
+7. **Frozen Cavern** — Yeti boss & Frost Clock path.
+8. **Lilygear Lake** — **DeeDee's Fishing Pier** (catch the **Red Pearl**!).
+9. **Pearl Grotto** — Deep aquatic cavern & boss.
+10. **Red Lake** — Old Man Consequences & crimson portal shortcut.
+11. **Pinwheel Funhouse** — **Cupcake Dash Arcade** cabinet.
+12. **Pinwheel Circus** — **6-Round Coliseum Boss Rush**!
+13. **Clockwork Maze** — Brass Clock boss.
+14. **Blacktomb Yard** — Dusk Clock zone.
+15. **Crypted Mausoleum** — Warden boss & eerie crypts.
+16. **The Deep Mine** — **3-Beacon Seal Puzzle (`1 → 2 → 3`)**, Flipside Core portal, and Red Pearl door → Sub-Level 4.
+17. **Sub-Tunnel Beta** — Deep wireframe underground sector.
+18. **Geist Lair** — Geist boss arena.
+19. **Sub-Level 4** *(Secret)* — Unlocked with Red Pearl; **Redbear-0** secret ending boss.
+20. **Flipside Core** *(Finale)* — Malware Chica & **NULL-BEAR** final boss!
+
+**3 Secret Glitch Tree Shortcuts:**
+- Fazbear Hills → Sub-Tunnel Alpha
+- Choppy's Woods → Red Lake
+- Dusting Fields → Pinwheel Circus
+
+---
+
+## Character Skin Gacha (`Party → Skin Gacha`)
+- **Costs:** `1×` Pull = **50 Faz Tokens** · `10×` Pull = **450 Faz Tokens** (10% discount).
+- **Pity:** Guaranteed **Epic or Legendary** every **10 pulls**.
+- **Rates & Duplicate Refunds:**
+  - **Common (`55%`, `+15 T` dupe):** Sepia Retro, Mint Fresh, Bubblegum Pop, Midnight Shift
+  - **Rare (`28%`, `+35 T` dupe):** Golden Chrome, Cyber Cyan, Shadow Void, Toxic Slime
+  - **Epic (`13%`, `+80 T` dupe):** Neon Synthwave, Inferno Lava, Frost Prism
+  - **Legendary (`4%`, `+200 T` dupe):** Rainbow Glitch *(animated)*, Omega Gold, Hyperflip Cosmic *(animated)*, Diamond Holo
+- **Wardrobe:** Pick any hero and equip any unlocked skin (or Default). Filters & glowing auras render everywhere — overworld, battle, portraits, and roster thumbnails — and save per slot!
+
+---
+
+## Side Quests (`Party → Story & Logs`)
+Auto-tracked — click **Claim Reward!** once completed (each also grants **`+1 Skill Point`**):
+1. **Clear the Glitch Tide** *(Fredbear)* — Win **6 battles** → `120 T + Mega-Cake + 1 SP`
+2. **Angler Challenge** *(DeeDee)* — Catch **3 treasures** at Lilygear Lake → `160 T + Pearl-Med Byte + 1 SP`
+3. **Assemble the Stage** *(Toy Freddy)* — Unlock **12 animatronics** → `200 T + Auto-Shield Chip + 1 SP`
+4. **Archive Keeper** *(Puppet)* — Decrypt **4 Memory Logs** → `220 T + Byte Turbo Chip + 1 SP`
+5. **Clockwork Mastery** *(Springtrap)* — Recover **5 Core Clocks** → `260 T + Pizza: Fury Chip + 1 SP`
+6. **Arena Challenger** *(Lolbit Arena)* — Clear **3 Coliseum rounds** → `320 T + Neon-Fan Byte + 1 SP`
+
+---
+
+## Core Endings (Highlights of All 50)
+- **#1 True Ending — "Patch Applied":** Defeat `NULL-BEAR` with `3+` Memory Logs decrypted.
+- **#2 Normal Ending — "Hard Reset":** Defeat `NULL-BEAR` with fewer than `3` Memory Logs.
+- **#3 Secret Ending — "Sub-Level 4 (O.M.C.)":** Catch the Red Pearl at Lilygear Lake → enter Sub-Level 4 → defeat `Redbear-0`.
+- **#4–#50:** Squad sets, seasonal victories, challenges, mini-game mastery, 6/6 side quests (`Errand Hero`), 6/6 Coliseum rounds, Skin/Ad/Store parody endings, Cheat Menu (`Developer Backdoor`), and **#50 True 100% — "Creator's Encore"** (8 Clocks, 8 Logs, 20 Zones, 30 Heroes).
+- Every ending tracks all **5 difficulty variants** (`250` total). Check live progress anytime inside **`wiki.html`**!
+
+---
+
+## Developer Cheat Menu (`F9`)
+Open **Menu → Cheat Menu** or press **`F9`**, then enter password: **`PASSWORD`** (all caps).
+Includes instant Faz Tokens, Skill Points, unlock all 30 heroes, all 8 Clocks & Logs, Lv 30 party, ad toggle, `Play 5s Ad Now`, and instant warp to all 20 zones.
+
+---
+
+## Repository Structure
+```text
+├── index.html          # Main full-page game
+├── home.html           # Home Hub (Game / Wiki / Gredex navigation)
+├── wiki.html           # Complete encyclopedia + Save Slot tracker
+├── gredex.html         # Simulated Tebex-style storefront
+├── styles.css          # Full-page responsive UI, Skill Tree, Gacha & modal styles
+├── src/
+│   ├── audio.js        # Local .m4a music, 4.5× boosted airhorn & Web Audio synth fallback
+│   ├── ads.js          # Auto-generated manifest of 45 spliced video ad clips
+│   ├── data.js         # 30 heroes, 31 enemies/bosses, 14 chips, 11 bytes, 12 items,
+│   │                   # 12 skills, 15 skins, gacha config, 6 quests, 200-line NPC dialogue
+│   ├── endings.js      # 50 endings × 5 difficulty variants evaluator
+│   ├── sprites.js      # 93-asset loader, bounce animation & live skin filter/aura renderer
+│   ├── maps.js         # 20 interconnected 24×15 maps
+│   ├── battle.js       # Active/Wait ATB engine, Hard Mode scaling, Nuzlocke, auto-swap
+│   ├── ui.js           # Native <dialog> modals, Skill Tree, Skin Gacha, ads, flashbang, WASTED
+│   └── game.js         # Main loop, Sprint, encounters, Challenger duels, saves (localStorage)
+├── assets/
+│   ├── sprites/        # 59 PNG sprites
+│   ├── bg/             # 14 painted biome battle backdrops
+│   ├── tiles/          # 20 overworld props/bushes/rocks
+│   └── ads/            # 45 spliced .mp4 video ad clips
+└── sounds/             # gameplay music.m4a, boss music.m4a, very loud airhorn.m4a
+```
+
+*(Raw un-spliced `ads/` source compilations remain ignored via `.gitignore`.)*

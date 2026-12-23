@@ -66,15 +66,41 @@
     { id: 'true_100', num: 50, cat: 'Ultimate', color: '#ffd45c', title: 'TRUE 100% — "Creator’s Encore"', how: 'Recover all 8 Clocks, 8 Logs, 20 Zones, and 30 Heroes!', text: 'You did literally everything in FNaF World 2: Shattered Flipside. Animatronica salutes you, legend!' }
   ];
 
+  const DIFF_VARIANTS = {
+    normal: { key: 'normal', label: 'Normal', badge: '○', color: '#5be0ff', epilogue: 'Completed on Standard difficulty — warm skies over Fazbear Hills.' },
+    hard: { key: 'hard', label: 'Hard ★', badge: '★', color: '#ffd45c', epilogue: 'Forged in Hard Mode overdrive! Every scar earned double glory.' },
+    hardcore: { key: 'hardcore', label: 'Hardcore 💀', badge: '💀', color: '#ff5b6e', epilogue: 'One life, zero second chances — and you STILL survived!' },
+    nuzlocke: { key: 'nuzlocke', label: 'Nuzlocke ☠', badge: '☠', color: '#b87cff', epilogue: 'Dedicated to every fallen animatronic who never got back up.' },
+    hc_nuz: { key: 'hc_nuz', label: 'HC+Nuzlocke 💀☠', badge: '💀☠', color: '#ff2a5f', epilogue: 'ABSOLUTE LEGEND — Hardcore AND Nuzlocke conquered together!' }
+  };
+
+  function getVariantInfo(ending, modeKey) {
+    const d = DIFF_VARIANTS[modeKey] || DIFF_VARIANTS.normal;
+    return {
+      variantId: `${ending.id}__${d.key}`,
+      title: `${ending.title} [${d.label}]`,
+      mode: d.key,
+      modeLabel: d.label,
+      color: d.color,
+      text: `${ending.text} ${d.epilogue}`
+    };
+  }
+
   function evaluateNewEndings(state) {
     if (!state) return [];
     state.endingsSeen = state.endingsSeen || [];
+    state.endingVariants = state.endingVariants || [];
+    const modeKey = DIFF_VARIANTS[state.difficulty] ? state.difficulty : 'normal';
     const newly = [];
     const add = (id) => {
+      const varId = `${id}__${modeKey}`;
+      const meta = ENDINGS_50.find(e => e.id === id);
       if (!state.endingsSeen.includes(id)) {
         state.endingsSeen.push(id);
-        const meta = ENDINGS_50.find(e => e.id === id);
-        if (meta) newly.push(meta);
+        if (meta) newly.push({ ...meta, variantLabel: DIFF_VARIANTS[modeKey].label });
+      }
+      if (!state.endingVariants.includes(varId)) {
+        state.endingVariants.push(varId);
       }
     };
     const u = state.unlockedChars || [];
@@ -143,6 +169,9 @@
 
   window.FW2.Endings = {
     ALL: ENDINGS_50,
+    DIFF_VARIANTS,
+    TOTAL_VARIANTS: ENDINGS_50.length * Object.keys(DIFF_VARIANTS).length,
+    getVariantInfo,
     evaluate: evaluateNewEndings
   };
 })();

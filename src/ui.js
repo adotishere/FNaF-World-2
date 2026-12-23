@@ -65,6 +65,7 @@
       document.getElementById('hud-map-btn').addEventListener('click', () => this.openMapDialog());
       document.getElementById('hud-save-btn').addEventListener('click', () => this.openSaveDialog('both'));
       document.getElementById('hud-mute-btn').addEventListener('click', () => this.toggleMuteUI());
+      document.getElementById('hud-full-btn').addEventListener('click', () => this.toggleFullscreen());
       document.getElementById('hud-menu-btn').addEventListener('click', () => this.openPauseDialog());
 
       // Dialogue next
@@ -162,7 +163,7 @@
       });
       // Every button press triggers the 5s ad while ads are enabled (exempting ad controls & Settings/Cheat toggles!)
       const adExemptIds = new Set([
-        'ad-skip-btn', 'ad-remove-link', 'pause-ads-btn', 'hud-menu-btn', 'hud-sprint-btn',
+        'ad-skip-btn', 'ad-remove-link', 'ad-mute-btn', 'pause-ads-btn', 'hud-menu-btn', 'hud-sprint-btn', 'hud-full-btn',
         'pause-cheat-btn', 'cheat-unlock-btn', 'btn-title-mute', 'btn-title-mode',
         'btn-new-game', 'btn-continue', 'btn-load-slot', 'ending-continue-btn', 'ending-title-btn'
       ]);
@@ -173,14 +174,9 @@
         if (btn.closest('#ad-dialog') || btn.closest('#cheat-dialog') || btn.closest('#store-dialog') || btn.closest('#pause-dialog')) return;
         const s = window.FW2.Game.state;
         if (!s || s.noAds || document.getElementById('ad-dialog').open) return;
-        if (!document.getElementById('challenger-flash').hidden) return;
-        if (this._adCooldownUntil && Date.now() < this._adCooldownUntil) return;
-        // Let the button's action finish first, then pop the 5s ad!
-        setTimeout(() => {
-          if (window.FW2.Game.state && !window.FW2.Game.state.noAds && !document.getElementById('ad-dialog').open) {
-            this.showParodyAd();
-          }
-        }, 40);
+        if (!document.getElementById('challenger-flash').hidden || !document.getElementById('wasted-overlay').hidden) return;
+        // Call synchronously inside user click gesture so browsers allow real video AUDIO unmuted!
+        this.showParodyAd();
       });
       document.getElementById('pause-event-btn').addEventListener('click', () => {
         const s = window.FW2.Game.state;
@@ -197,6 +193,9 @@
       document.getElementById('pause-arcade-btn').addEventListener('click', () => {
         document.getElementById('pause-dialog').close();
         this.openArcadeDialog();
+      });
+      document.getElementById('pause-full-btn').addEventListener('click', () => {
+        this.toggleFullscreen();
       });
       document.getElementById('pause-store-btn').addEventListener('click', () => {
         document.getElementById('pause-dialog').close();
@@ -218,7 +217,20 @@
           const vid = document.getElementById('ad-video-el');
           if (vid) { try { vid.pause(); } catch (_) {} }
           document.getElementById('ad-dialog').close();
+          if (this._savedMusicTrack) {
+            window.FW2.Audio.playMusic(this._savedMusicTrack);
+            this._savedMusicTrack = null;
+          }
         }
+      });
+      document.getElementById('ad-mute-btn').addEventListener('click', () => {
+        const vid = document.getElementById('ad-video-el');
+        const mb = document.getElementById('ad-mute-btn');
+        if (!vid) return;
+        vid.muted = !vid.muted;
+        vid.volume = 1.0;
+        if (!vid.muted) vid.play().catch(() => {});
+        mb.textContent = vid.muted ? '🔇 Unmute Ad' : '🔊 Audio On';
       });
       document.getElementById('ad-remove-link').addEventListener('click', () => {
         if (this._adRemaining <= 0) {
@@ -900,20 +912,28 @@
         });
         wrap.appendChild(aGrid);
 
-        // 50 Endings Tracker
+        // 50 Endings × 5 Difficulty Variants (= 250 Total!) Tracker
         if (window.FW2.Endings) {
           const allEnd = window.FW2.Endings.ALL;
           const seenEnd = state.endingsSeen || [];
-          const eTitle = el('h3', '', `Endings (${seenEnd.length}/${allEnd.length})`);
+          const seenVar = state.endingVariants || [];
+          const totalVar = window.FW2.Endings.TOTAL_VARIANTS || 250;
+          const diffDefs = window.FW2.Endings.DIFF_VARIANTS || {};
+          const eTitle = el('h3', '', `Endings (${seenEnd.length}/${allEnd.length}) · Difficulty Variants (${seenVar.length}/${totalVar})`);
           eTitle.style.margin = '10px 0 4px';
           wrap.appendChild(eTitle);
           const eGrid = el('div', 'card-grid');
           allEnd.forEach(en => {
             const got = seenEnd.includes(en.id);
+            const badges = Object.keys(diffDefs).map(dk => {
+              const hasV = seenVar.includes(`${en.id}__${dk}`);
+              return `${hasV ? diffDefs[dk].badge : '·'}`;
+            }).join(' ');
             const card = el('div', 'info-card' + (got ? ' active-slot' : ' locked'));
             card.style.borderLeft = `4px solid ${en.color}`;
             card.append(
               el('div', 'info-card-head', got ? `✓ #${en.num} ${en.title}` : `#${en.num} ${en.cat} Ending`),
+              el('div', 'info-meta', `Modes: ${badges}`),
               el('div', 'info-meta', got ? en.text : `Hint: ${en.how}`)
             );
             eGrid.appendChild(card);
@@ -1202,6 +1222,35 @@
       this.arcadeRAF = requestAnimationFrame(frame);
     },
 
+    toggleFullscreen() {
+      const stage = document.getElementById('stage-frame') || document.documentElement;
+      if (!document.fullscreenElement) {
+        if (stage.requestFullscreen) stage.requestFullscreen().catch(() => {});
+      } else {
+        if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      }
+    },
+
+    showWasted(subText, onDone = null) {
+      const ov = document.getElementById('wasted-overlay');
+      const sub = document.getElementById('wasted-sub');
+      if (!ov) { if (onDone) onDone(); return; }
+      sub.textContent = subText || 'Respawning in Fazbear Hills...';
+      ov.hidden = false;
+      window.FW2.Audio.stopMusic();
+      window.FW2.Audio.sfx('wasted');
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        ov.hidden = true;
+        ov.onclick = null;
+        if (onDone) onDone();
+      };
+      ov.onclick = finish;
+      setTimeout(finish, 2800);
+    },
+
     // --- 5-SECOND UNSKIPPABLE PARODY AD ---
     _adTimer: null,
     _adRemaining: 0,
@@ -1220,6 +1269,9 @@
       body.innerHTML = '';
       const adClips = (window.FW2.ADS && Array.isArray(window.FW2.ADS)) ? window.FW2.ADS : [];
       if (adClips.length > 0) {
+        // Pause game music cleanly so the real ad video audio shines!
+        this._savedMusicTrack = window.FW2.Audio.currentTrack;
+        window.FW2.Audio.stopMusic();
         const src = adClips[Math.floor(Math.random() * adClips.length)];
         const vid = document.createElement('video');
         vid.id = 'ad-video-el';
@@ -1228,7 +1280,10 @@
         vid.loop = true;
         vid.playsInline = true;
         vid.controls = false;
+        vid.volume = 1.0;
         vid.muted = !!window.FW2.Audio.muted;
+        const mb = document.getElementById('ad-mute-btn');
+        if (mb) mb.textContent = vid.muted ? '🔇 Unmute Ad' : '🔊 Audio On';
         vid.style.width = '100%';
         vid.style.maxHeight = '290px';
         vid.style.borderRadius = '10px';
@@ -1238,8 +1293,12 @@
           body.append(el('h2', 'ad-headline', pick.title), el('p', '', pick.body), el('p', 'dialog-subtitle', '— Fazbear Entertainment Sponsor Network —'));
         };
         body.appendChild(vid);
-        // Autoplay fallback if browser blocks unmuted autoplay
-        vid.play().catch(() => { vid.muted = true; vid.play().catch(() => {}); });
+        // Autoplay fallback if browser still blocks unmuted autoplay
+        vid.play().catch(() => {
+          vid.muted = true;
+          if (mb) mb.textContent = '🔇 Unmute Ad';
+          vid.play().catch(() => {});
+        });
         const cap = el('p', 'dialog-subtitle', `Clip: ${src.split('/').pop()} (${adClips.length} random ads loaded)`);
         body.appendChild(cap);
       } else {
@@ -1488,7 +1547,13 @@
         (((state.claimedQuests || []).length / (window.FW2.Data.SIDE_QUESTS || []).length) * 10)
       ));
       const totalEndings = (window.FW2.Endings && window.FW2.Endings.ALL.length) || 50;
-      c.appendChild(el('p', 'dialog-subtitle', `Completion: ${pct}%${modeTag} · Endings: ${state.endingsSeen.length}/${totalEndings} · Clocks: ${state.clocks.length}/8 · Logs: ${state.logs.length}/${Object.keys(window.FW2.Data.MEMORY_LOGS).length} · Heroes: ${state.unlockedChars.length}/${Object.keys(window.FW2.Data.CHARACTERS).length}`));
+      const totalVariants = (window.FW2.Endings && window.FW2.Endings.TOTAL_VARIANTS) || 250;
+      const varCount = (state.endingVariants || []).length;
+      const diffDef = (window.FW2.Endings && window.FW2.Endings.DIFF_VARIANTS && window.FW2.Endings.DIFF_VARIANTS[state.difficulty || 'normal']);
+      if (diffDef) {
+        c.appendChild(el('p', 'badge gold', `Difficulty Variant: ${diffDef.label} — ${diffDef.epilogue}`));
+      }
+      c.appendChild(el('p', 'dialog-subtitle', `Completion: ${pct}%${modeTag} · Endings: ${state.endingsSeen.length}/${totalEndings} · Variants: ${varCount}/${totalVariants} · Clocks: ${state.clocks.length}/8 · Logs: ${state.logs.length}/${Object.keys(window.FW2.Data.MEMORY_LOGS).length} · Heroes: ${state.unlockedChars.length}/${Object.keys(window.FW2.Data.CHARACTERS).length}`));
       window.FW2.Audio.playMusic('ending');
       const dlg = document.getElementById('ending-dialog');
       if (!dlg.open) dlg.showModal();

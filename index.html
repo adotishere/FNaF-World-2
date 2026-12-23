@@ -49,6 +49,7 @@
           <button id="hud-map-btn" type="button" class="hud-btn" title="World Map & Warp (M)">Map</button>
           <button id="hud-save-btn" type="button" class="hud-btn" title="Save / Load">Save</button>
           <button id="hud-mute-btn" type="button" class="hud-btn" aria-pressed="false" title="Toggle Sound">SFX</button>
+          <button id="hud-full-btn" type="button" class="hud-btn" title="Fullscreen (F)">Full</button>
           <button id="hud-menu-btn" type="button" class="hud-btn" title="Pause Menu (Esc)">Menu</button>
         </div>
       </header>
@@ -107,6 +108,15 @@
           <span class="challenger-top">WARNING!</span>
           <span class="challenger-main">A NEW CHALLENGER HAS ARRIVED!</span>
           <span id="challenger-flash-name" class="challenger-sub"></span>
+        </div>
+      </section>
+
+      <!-- Full-Screen GTA-style "WASTED" Defeat Overlay -->
+      <section id="wasted-overlay" class="wasted-overlay" hidden aria-live="assertive" aria-label="Wasted Game Over">
+        <div class="wasted-band">
+          <span class="wasted-title">WASTED</span>
+          <span id="wasted-sub" class="wasted-sub">Respawning in Fazbear Hills...</span>
+          <span class="wasted-hint">Click to continue</span>
         </div>
       </section>
 
@@ -223,6 +233,7 @@
       <button id="pause-ads-btn" type="button" class="btn btn-ghost">Ads: On (5s)</button>
       <button id="pause-event-btn" type="button" class="btn btn-ghost">Event: Both</button>
       <button id="pause-arcade-btn" type="button" class="btn btn-secondary">Cupcake Dash</button>
+      <button id="pause-full-btn" type="button" class="btn btn-ghost">Fullscreen</button>
       <button id="pause-store-btn" type="button" class="btn btn-secondary">Fake Store ($)</button>
       <button id="pause-cheat-btn" type="button" class="btn btn-ghost" title="Password-protected tester menu (F9)">Cheat Menu</button>
       <button id="pause-title-btn" type="button" class="btn btn-danger">Return to Title</button>
@@ -266,6 +277,7 @@
     </div>
     <div id="ad-body" class="ad-body"></div>
     <div class="ending-actions">
+      <button id="ad-mute-btn" type="button" class="btn btn-small btn-ghost">🔊 Audio On</button>
       <button id="ad-remove-link" type="button" class="btn btn-small btn-secondary">Remove Ads ($999.99)</button>
       <button id="ad-skip-btn" type="button" class="btn btn-primary" disabled>Wait 5s...</button>
     </div>

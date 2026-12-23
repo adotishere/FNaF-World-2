@@ -73,6 +73,7 @@
       beaconsSolved: false,
       fishCount: 0,
       endingsSeen: [],
+      endingVariants: [],
       seenEnemies: [],
       achievements: [],
       coliseumWave: 0,
@@ -100,6 +101,7 @@
     s.achievements = s.achievements || [];
     s.coliseumWave = s.coliseumWave || 0;
     s.endingsSeen = s.endingsSeen || [];
+    s.endingVariants = s.endingVariants || [];
     s.battlesWon = s.battlesWon || 0;
     s.byteLevels = s.byteLevels || {};
     s.claimedQuests = s.claimedQuests || [];
@@ -179,6 +181,7 @@
           if (key === ' ' || key === 'enter' || key === 'e') this.tryInteract();
           else if (key === 'p') window.FW2.UI.openPartyDialog('roster');
           else if (key === 'm') window.FW2.UI.openMapDialog();
+          else if (key === 'f') window.FW2.UI.toggleFullscreen();
           else if (key === 'f9') { e.preventDefault(); window.FW2.UI.openCheatDialog(); }
           else if (key === 'escape') window.FW2.UI.openPauseDialog();
         }
@@ -749,17 +752,22 @@
       if (result === 'lose') {
         const isHardcore = this.state.difficulty === 'hardcore' || this.state.difficulty === 'hc_nuz';
         if (isHardcore) {
-          try { localStorage.removeItem(SAVE_PREFIX + 1); } catch (_) {}
-          this.state = null;
-          this.mode = 'title';
-          window.FW2.UI.setScreen('title');
-          window.FW2.Audio.playMusic('title');
-          window.FW2.UI.toast('HARDCORE GAME OVER — Save Permanently Deleted!', 'red');
+          window.FW2.UI.showWasted('HARDCORE WIPE — Save Permanently Deleted!', () => {
+            try { localStorage.removeItem(SAVE_PREFIX + 1); } catch (_) {}
+            this.state = null;
+            this.mode = 'title';
+            window.FW2.UI.setScreen('title');
+            window.FW2.Audio.playMusic('title');
+            window.FW2.UI.toast('HARDCORE GAME OVER — Save Deleted!', 'red');
+          });
           return;
         }
-        this.healWholeParty();
-        this.warpTo('hills', 4, 7);
-        window.FW2.UI.toast('Returned to Fazbear Hills — party restored!', 'red');
+        window.FW2.UI.showWasted('Respawning in Fazbear Hills...', () => {
+          this.healWholeParty();
+          this.warpTo('hills', 4, 7);
+          window.FW2.UI.toast('Returned to Fazbear Hills — party restored!', 'red');
+        });
+        return;
       } else if (result === 'win') {
         if (!bossMeta && (this.state.battlesWon || 0) > 0 && (this.state.battlesWon % 3) === 0) {
           this.state.skillPoints = (this.state.skillPoints || 0) + 1;

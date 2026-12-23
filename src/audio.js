@@ -232,6 +232,11 @@
           this.tone(360, 0.14, 'sawtooth', 0.18, null, 0, 620);
           this.tone(620, 0.14, 'sawtooth', 0.18, null, 0.12, 360);
           break;
+        case 'wasted':
+          this.tone(145, 0.65, 'sawtooth', 0.24, null, 0, 52);
+          this.tone(72, 1.15, 'triangle', 0.28, null, 0.08, 36);
+          this.noise(0.55, 0.18, 0, 420);
+          break;
       }
     },
 

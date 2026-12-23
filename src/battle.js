@@ -644,8 +644,9 @@
         return;
       }
 
-      // Pause ATB softly while player is picking a move/item (classic Wait mode — super playable!)
-      const waitingOnPlayer = this.selectedAlly >= 0 && this.allies[this.selectedAlly] && this.allies[this.selectedAlly].atb >= 100 && this.allies[this.selectedAlly].hp > 0;
+      // Active ATB by default (real-time like original FNaF World!), or Wait mode if toggled in Menu
+      const waitMode = state.battleMode === 'wait';
+      const waitingOnPlayer = waitMode && this.selectedAlly >= 0 && this.allies[this.selectedAlly] && this.allies[this.selectedAlly].atb >= 100 && this.allies[this.selectedAlly].hp > 0;
       if (!waitingOnPlayer) {
         for (const a of this.allies) {
           if (a.hp <= 0) continue;
@@ -655,13 +656,16 @@
         for (const e of this.enemies) {
           if (e.hp <= 0) continue;
           const speedMult = e.statuses.spdDown ? 0.65 : 1;
-          e.atb = Math.min(100, e.atb + (12 + e.spd * 0.92) * speedMult * dt);
+          e.atb = Math.min(100, e.atb + (14 + e.spd * 1.05) * speedMult * dt);
           if (e.atb >= 100) {
             this.enemyAct(e, state);
             if (this.endingPhase) return;
           }
         }
         this.tickBytes(dt, state);
+        if (this.selectedAlly >= 0 && this.allies[this.selectedAlly] && this.allies[this.selectedAlly].hp <= 0) {
+          this.selectedAlly = -1;
+        }
         this.selectNextReadyAlly();
       }
       window.FW2.UI.refreshBattle(this, state);

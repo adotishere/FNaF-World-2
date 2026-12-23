@@ -110,6 +110,16 @@
         box.hidden = !box.hidden;
       });
       document.getElementById('pause-mute-btn').addEventListener('click', () => this.toggleMuteUI());
+      document.getElementById('pause-atb-btn').addEventListener('click', () => {
+        const s = window.FW2.Game.state;
+        if (!s) return;
+        s.battleMode = s.battleMode === 'wait' ? 'active' : 'wait';
+        const btn = document.getElementById('pause-atb-btn');
+        btn.textContent = s.battleMode === 'wait' ? 'ATB: Wait' : 'ATB: Active';
+        window.FW2.Audio.sfx('select');
+        this.toast(`Battle mode: ${s.battleMode === 'wait' ? 'Wait (pauses on turn)' : 'Active (real-time)'}`, 'green');
+        window.FW2.Game.autoSave();
+      });
       document.getElementById('pause-title-btn').addEventListener('click', () => {
         document.getElementById('pause-dialog').close();
         window.FW2.Game.returnToTitle();
@@ -830,6 +840,9 @@
 
     openPauseDialog() {
       document.getElementById('pause-tips').hidden = true;
+      const s = window.FW2.Game.state;
+      const ab = document.getElementById('pause-atb-btn');
+      if (ab && s) ab.textContent = s.battleMode === 'wait' ? 'ATB: Wait' : 'ATB: Active';
       const dlg = document.getElementById('pause-dialog');
       if (!dlg.open) dlg.showModal();
     },

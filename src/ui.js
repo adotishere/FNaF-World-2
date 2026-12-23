@@ -658,6 +658,26 @@
               this.updateHUD(state, window.FW2.Game.maps[state.currentMap]);
             });
             card.appendChild(btn);
+          } else if (unlocked && isPermDead) {
+            card.appendChild(el('div', 'info-meta', '☠ Fallen in Nuzlocke — cannot battle or be revived.'));
+            if (active) {
+              const remBtn = el('button', 'btn btn-small btn-danger', 'Remove from Party');
+              remBtn.type = 'button';
+              remBtn.addEventListener('click', () => {
+                state.activeParty = state.activeParty.filter(i => i !== ch.id);
+                if (state.activeParty.length === 0) {
+                  const dead = state.deadChars || [];
+                  const living = state.unlockedChars.find(id => !dead.includes(id));
+                  if (living) state.activeParty.push(living);
+                }
+                window.FW2.Audio.sfx('select');
+                this.toast(`Removed fallen ${ch.name} from party.`, 'pink');
+                this.renderPartyTab();
+                this.updateHUD(state, window.FW2.Game.maps[state.currentMap]);
+                window.FW2.Game.autoSave();
+              });
+              card.appendChild(remBtn);
+            }
           } else {
             card.appendChild(el('div', 'info-meta', 'Explore Animatronica to recruit this animatronic.'));
           }
@@ -1276,6 +1296,21 @@
       if (evb && s) evb.textContent = labels[s.eventTheme || 'both'] || 'Event: Both';
       const pds = document.getElementById('pause-diff-select');
       if (pds && s) pds.value = s.difficulty || 'normal';
+      const mv = document.getElementById('pause-music-vol');
+      const mvVal = document.getElementById('pause-music-vol-val');
+      if (mv && mvVal) {
+        const pct = Math.round((window.FW2.Audio.musicVolume ?? 0.44) * 100);
+        mv.value = String(pct);
+        mvVal.textContent = `${pct}%`;
+        if (!mv._bound) {
+          mv._bound = true;
+          mv.addEventListener('input', () => {
+            const p = Number(mv.value);
+            mvVal.textContent = `${p}%`;
+            window.FW2.Audio.setMusicVolume(p / 100);
+          });
+        }
+      }
       const dlg = document.getElementById('pause-dialog');
       if (!dlg.open) dlg.showModal();
     },
@@ -1443,35 +1478,51 @@
         // Pause game music cleanly so the real ad video audio shines!
         this._savedMusicTrack = window.FW2.Audio.currentTrack;
         window.FW2.Audio.stopMusic();
-        const src = adClips[Math.floor(Math.random() * adClips.length)];
+        const mb = document.getElementById('ad-mute-btn');
         const vid = document.createElement('video');
         vid.id = 'ad-video-el';
-        vid.src = src;
         vid.autoplay = true;
         vid.loop = true;
         vid.playsInline = true;
         vid.controls = false;
         vid.volume = 1.0;
         vid.muted = !!window.FW2.Audio.muted;
-        const mb = document.getElementById('ad-mute-btn');
         if (mb) mb.textContent = vid.muted ? '🔇 Unmute Ad' : '🔊 Audio On';
         vid.style.width = '100%';
         vid.style.maxHeight = '290px';
         vid.style.borderRadius = '10px';
         vid.style.background = '#000';
-        vid.onerror = () => {
-          body.innerHTML = '';
-          body.append(el('h2', 'ad-headline', pick.title), el('p', '', pick.body), el('p', 'dialog-subtitle', '— Fazbear Entertainment Sponsor Network —'));
+        const cap = el('p', 'dialog-subtitle', '');
+        const tried = new Set();
+        const tryNextClip = () => {
+          const remaining = adClips.filter(c => !tried.has(c));
+          if (!remaining.length || tried.size >= 4) {
+            body.innerHTML = '';
+            body.append(
+              el('h2', 'ad-headline', pick.title),
+              el('p', '', pick.body),
+              el('p', 'dialog-subtitle', '— Video clips unreachable (check ./assets/ads/) —')
+            );
+            return;
+          }
+          const rel = remaining[Math.floor(Math.random() * remaining.length)];
+          tried.add(rel);
+          const resolved = (() => {
+            try { return new URL(rel, document.baseURI).href; } catch (_) { return rel; }
+          })();
+          vid.src = resolved;
+          cap.textContent = `Clip: ${rel.split('/').pop()} (${adClips.length} ads loaded)`;
+          vid.play().catch(() => {
+            vid.muted = true;
+            if (mb) mb.textContent = '🔇 Unmute Ad';
+            vid.play().catch(() => {});
+          });
         };
-        body.appendChild(vid);
-        // Autoplay fallback if browser still blocks unmuted autoplay
-        vid.play().catch(() => {
-          vid.muted = true;
-          if (mb) mb.textContent = '🔇 Unmute Ad';
-          vid.play().catch(() => {});
-        });
-        const cap = el('p', 'dialog-subtitle', `Clip: ${src.split('/').pop()} (${adClips.length} random ads loaded)`);
-        body.appendChild(cap);
+        vid.onerror = () => {
+          tryNextClip();
+        };
+        body.append(vid, cap);
+        tryNextClip();
       } else {
         body.append(el('h2', 'ad-headline', pick.title), el('p', '', pick.body), el('p', 'dialog-subtitle', '— Fazbear Entertainment Sponsor Network —'));
       }

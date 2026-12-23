@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FNaF World 2: Shattered Flipside</title>
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
   <main id="app" aria-label="FNaF World 2 Game Stage">
@@ -252,6 +252,12 @@
       <button id="pause-cheat-btn" type="button" class="btn btn-ghost" title="Password-protected tester menu (F9)">Cheat Menu</button>
       <button id="pause-title-btn" type="button" class="btn btn-danger">Return to Title</button>
     </div>
+    <div class="vol-row">
+      <label for="pause-music-vol">Music Volume</label>
+      <input id="pause-music-vol" type="range" min="0" max="100" step="1" value="44" class="vol-slider" aria-label="Music Volume">
+      <span id="pause-music-vol-val" class="vol-val">44%</span>
+      <span class="vol-note">(Airhorn stays MAX!)</span>
+    </div>
     <div id="pause-tips" class="tips-box" hidden>
       <p><strong>Movement:</strong> WASD / Arrow keys, or click directly on the ground to walk there.</p>
       <p><strong>Interact:</strong> Space / Enter / E (or click NPCs, chests, beacons, and terminals).</p>
@@ -345,14 +351,14 @@
   </dialog>
 
   <!-- Ordered classic scripts so double-clicking index.html works via file:// too -->
-  <script src="src/audio.js?v=3"></script>
-  <script src="src/ads.js?v=3"></script>
-  <script src="src/data.js?v=3"></script>
-  <script src="src/endings.js?v=3"></script>
-  <script src="src/sprites.js?v=3"></script>
-  <script src="src/maps.js?v=3"></script>
-  <script src="src/battle.js?v=3"></script>
-  <script src="src/ui.js?v=3"></script>
-  <script src="src/game.js?v=3"></script>
+  <script src="src/audio.js?v=5"></script>
+  <script src="src/ads.js?v=5"></script>
+  <script src="src/data.js?v=5"></script>
+  <script src="src/endings.js?v=5"></script>
+  <script src="src/sprites.js?v=5"></script>
+  <script src="src/maps.js?v=5"></script>
+  <script src="src/battle.js?v=5"></script>
+  <script src="src/ui.js?v=5"></script>
+  <script src="src/game.js?v=5"></script>
 </body>
 </html>

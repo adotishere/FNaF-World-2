@@ -135,7 +135,12 @@
       this.introWipe = 1.0;
       this.introLabel = opts.isChallenger ? 'NEW CHALLENGER!' : (this.isBoss ? 'BOSS BATTLE!' : '');
 
-      this.allies = state.activeParty.map((id, idx) => this.buildAlly(id, idx, state));
+      const dead = this.isNuzlocke(state) ? (state.deadChars || []) : [];
+      let startParty = state.activeParty.filter(id => !dead.includes(id));
+      if (startParty.length === 0) {
+        startParty = state.unlockedChars.filter(id => !dead.includes(id)).slice(0, 4);
+      }
+      this.allies = startParty.map((id, idx) => this.buildAlly(id, idx, state));
 
       const hard = this.isHardDifficulty(state);
       this.enemies = enemyIds.map((eid, idx) => {

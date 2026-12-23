@@ -121,6 +121,15 @@
     s.equippedSkins = s.equippedSkins || {};
     s.gachaPulls = s.gachaPulls || 0;
     s.gachaPity = s.gachaPity || 0;
+    // Automatically purge permanently dead Nuzlocke heroes from activeParty on load
+    if (s.difficulty === 'nuzlocke' || s.difficulty === 'hc_nuz') {
+      const dead = s.deadChars || [];
+      s.activeParty = (s.activeParty || []).filter(id => !dead.includes(id));
+      if (s.activeParty.length === 0) {
+        const alive = (s.unlockedChars || []).find(id => !dead.includes(id));
+        if (alive) s.activeParty.push(alive);
+      }
+    }
     return s;
   }
 

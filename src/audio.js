@@ -9,6 +9,7 @@
     musicGain: null,
     sfxGain: null,
     muted: false,
+    musicVolume: 0.44,
     currentTrack: null,
     seqTimer: null,
     step: 0,
@@ -30,11 +31,41 @@
         }
       };
       this.audioTracks = {
-        gameplay: mk('sounds/gameplay%20music.m4a', true, 0.44),
-        boss: mk('sounds/boss%20music.m4a', true, 0.52),
-        airhorn: mk('sounds/very%20loud%20airhorn.m4a', false, 1.0)
+        gameplay: mk('./sounds/gameplay%20music.m4a', true, this.musicVolume),
+        boss: mk('./sounds/boss%20music.m4a', true, Math.min(1, this.musicVolume * 1.15)),
+        airhorn: mk('./sounds/very%20loud%20airhorn.m4a', false, 1.0)
       };
       this.loadAirhornBuffer();
+    },
+
+    getTrackTargetVolume(key) {
+      return key === 'boss' ? Math.min(1, this.musicVolume * 1.15) : this.musicVolume;
+    },
+
+    setMusicVolume(v) {
+      const clamped = Math.max(0, Math.min(1, Number(v)));
+      this.musicVolume = Number.isFinite(clamped) ? clamped : 0.44;
+      if (this.musicGain && this.ctx) {
+        this.musicGain.gain.setTargetAtTime(this.musicVolume * 0.62, this.ctx.currentTime, 0.02);
+      }
+      if (this.audioTracks) {
+        if (this.audioTracks.gameplay) this.audioTracks.gameplay.volume = this.getTrackTargetVolume('gameplay');
+        if (this.audioTracks.boss) this.audioTracks.boss.volume = this.getTrackTargetVolume('boss');
+      }
+      // NOTE: Intentionally does NOT change airhorn volume — airhorn stays MAX!
+      try { localStorage.setItem('fw2_music_vol', String(this.musicVolume)); } catch (_) {}
+      return this.musicVolume;
+    },
+
+    loadMusicVol() {
+      try {
+        const raw = localStorage.getItem('fw2_music_vol');
+        if (raw !== null) {
+          const n = Number(raw);
+          if (Number.isFinite(n)) this.musicVolume = Math.max(0, Math.min(1, n));
+        }
+      } catch (_) {}
+      return this.musicVolume;
     },
 
     loadAirhornBuffer() {
@@ -42,7 +73,7 @@
       if (!this.ctx) this.init();
       if (!this.ctx || typeof fetch !== 'function') return;
       this._airhornLoading = true;
-      fetch('sounds/very%20loud%20airhorn.m4a')
+      fetch('./sounds/very%20loud%20airhorn.m4a')
         .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('missing'))))
         .then(buf => this.ctx.decodeAudioData(buf))
         .then(decoded => { this.airhornBuffer = decoded; })
@@ -65,7 +96,7 @@
       this.master.connect(this.ctx.destination);
 
       this.musicGain = this.ctx.createGain();
-      this.musicGain.gain.value = 0.27;
+      this.musicGain.gain.value = this.musicVolume * 0.62;
       this.musicGain.connect(this.master);
 
       this.sfxGain = this.ctx.createGain();
@@ -287,12 +318,11 @@
           // Briefly duck background music so the airhorn cuts right through
           if (this.activeAudio && !this.activeAudio.paused) {
             const trk = this.activeAudio;
-            const prevVol = trk._baseVol || trk.volume || 0.44;
-            trk._baseVol = prevVol;
-            trk.volume = Math.min(prevVol, 0.14);
+            const trkKey = this.audioTracks && trk === this.audioTracks.boss ? 'boss' : 'gameplay';
+            trk.volume = Math.min(this.getTrackTargetVolume(trkKey), 0.12);
             clearTimeout(this._duckTimer);
             this._duckTimer = setTimeout(() => {
-              if (trk) trk.volume = trk._baseVol;
+              if (trk) trk.volume = this.getTrackTargetVolume(trkKey);
             }, 1600);
           }
           // Prefer Web Audio GainNode (4.5x boost!) + compressor straight to destination (bypasses 0.48 master)
@@ -491,6 +521,7 @@
   };
 
   AudioEngine.loadMutePref();
+  AudioEngine.loadMusicVol();
   // Auto-unlock local .m4a music & Web Audio on the very first click or keypress
   const _unlockOnce = () => AudioEngine.unlockOnGesture();
   if (typeof window !== 'undefined' && window.addEventListener) {

@@ -1770,12 +1770,341 @@
       }
 
       this._lastGachaResults = results;
-      window.FW2.Audio.sfx(hitLeg ? 'levelup' : 'gacha');
       const newCnt = results.filter(r => r.isNew).length;
       this.toast(`Rolled ${count}×: ${newCnt} NEW skin${newCnt === 1 ? '' : 's'}${totalRefund ? ` (+${totalRefund}T dupe refund)` : ''}!`, hitLeg ? 'gold' : 'green');
-      this.renderPartyTab();
       this.updateHUD(state, window.FW2.Game.maps[state.currentMap]);
       window.FW2.Game.autoSave();
+      // Close party dialog so full-screen cinematic renders cleanly on top of everything!
+      const partyDlg = document.getElementById('party-dialog');
+      if (partyDlg && partyDlg.open) partyDlg.close();
+      this.playGachaCinematic(results, state);
+    },
+
+    _gachaRAF: null,
+    _gachaTimers: [],
+
+    stopGachaCinematic() {
+      if (this._gachaRAF) { cancelAnimationFrame(this._gachaRAF); this._gachaRAF = null; }
+      (this._gachaTimers || []).forEach(t => clearTimeout(t));
+      this._gachaTimers = [];
+    },
+
+    playGachaCinematic(results, state) {
+      this.stopGachaCinematic();
+      const { CHARACTERS, SKINS, GACHA_CONFIG: GC } = window.FW2.Data;
+      const ov = document.getElementById('gacha-cinematic');
+      const canvas = document.getElementById('gacha-fx-canvas');
+      const flash = document.getElementById('gacha-flash');
+      const orbWrap = document.getElementById('gacha-orb-wrap');
+      const chargeLbl = document.getElementById('gacha-charge-label');
+      const revealWrap = document.getElementById('gacha-reveal-wrap');
+      const revealTitle = document.getElementById('gacha-reveal-title');
+      const revealGrid = document.getElementById('gacha-reveal-grid');
+      const skipBtn = document.getElementById('gacha-skip-btn');
+      const again1 = document.getElementById('gacha-again-1-btn');
+      const again10 = document.getElementById('gacha-again-10-btn');
+      const closeBtn = document.getElementById('gacha-close-btn');
+      if (!ov || !canvas) { this.openPartyDialog('gacha'); return; }
+
+      const rank = { common: 0, rare: 1, epic: 2, legendary: 3 };
+      const best = results.reduce((acc, r) => (rank[r.rarity] > rank[acc] ? r.rarity : acc), 'common');
+      const palettes = {
+        common: { accent: '#9cb0d1', cols: ['#c8d6ec', '#ffffff', '#7e93b8'] },
+        rare: { accent: '#38e8ff', cols: ['#38e8ff', '#a8f6ff', '#ffffff', '#3d7eff'] },
+        epic: { accent: '#d07cff', cols: ['#d07cff', '#ff6fb5', '#ffffff', '#8f4fff'] },
+        legendary: { accent: '#ffd45c', cols: ['#ffd45c', '#ff5be0', '#5be0ff', '#5cf29b', '#ffffff', '#ff8e3c'] }
+      };
+      const pal = palettes[best];
+
+      ov.className = `gacha-cinematic theme-${best}`;
+      ov.style.setProperty('--gacha-accent', pal.accent);
+      ov.hidden = false;
+      orbWrap.hidden = false;
+      revealWrap.hidden = true;
+      skipBtn.hidden = false;
+      flash.classList.remove('boom');
+      chargeLbl.textContent = 'SUMMONING...';
+
+      // Match canvas resolution to viewport for razor-sharp VFX
+      const resize = () => {
+        canvas.width = Math.max(640, window.innerWidth);
+        canvas.height = Math.max(420, window.innerHeight);
+      };
+      resize();
+      const ctx = canvas.getContext('2d');
+
+      const particles = [];
+      const shockwaves = [];
+      const comets = Array.from({ length: best === 'legendary' ? 42 : 24 }, (_, i) => ({
+        angle: (Math.PI * 2 * i) / (best === 'legendary' ? 42 : 24),
+        radius: Math.max(canvas.width, canvas.height) * (0.35 + Math.random() * 0.35),
+        speed: 1.8 + Math.random() * 2.2,
+        pull: 260 + Math.random() * 180,
+        size: 3 + Math.random() * 4,
+        color: pal.cols[i % pal.cols.length]
+      }));
+      const stars = Array.from({ length: 70 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: 1 + Math.random() * 2.4,
+        tw: Math.random() * Math.PI * 2,
+        sp: 2 + Math.random() * 4
+      }));
+
+      let phase = 'charge'; // charge | burst | reveal
+      let t = 0;
+      let last = performance.now();
+
+      const spawnExplosion = () => {
+        const cx = canvas.width / 2;
+        const cy = canvas.height / 2;
+        const count = best === 'legendary' ? 190 : best === 'epic' ? 140 : 95;
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 160 + Math.random() * (best === 'legendary' ? 680 : 480);
+          particles.push({
+            x: cx, y: cy,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 40,
+            r: 2.5 + Math.random() * 5.5,
+            color: pal.cols[i % pal.cols.length],
+            life: 1.1 + Math.random() * 0.9,
+            maxLife: 2.0,
+            star: Math.random() < 0.42
+          });
+        }
+        shockwaves.push({ r: 20, alpha: 1, lw: 18, color: '#fff' });
+        shockwaves.push({ r: 10, alpha: 0.95, lw: 12, color: pal.accent });
+        if (best === 'legendary' || best === 'epic') {
+          shockwaves.push({ r: 5, alpha: 0.85, lw: 8, color: '#ff5be0' });
+        }
+      };
+
+      const drawStarShape = (x, y, r, col) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        for (let k = 0; k < 8; k++) {
+          const a = (Math.PI * k) / 4;
+          const rad = k % 2 === 0 ? r * 1.9 : r * 0.65;
+          const px = x + Math.cos(a) * rad;
+          const py = y + Math.sin(a) * rad;
+          if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+      };
+
+      const renderRevealCards = () => {
+        if (phase === 'reveal') return;
+        phase = 'reveal';
+        orbWrap.hidden = true;
+        skipBtn.hidden = true;
+        revealWrap.hidden = false;
+        revealGrid.className = 'gacha-reveal-grid' + (results.length === 1 ? ' single' : '');
+        revealGrid.innerHTML = '';
+
+        const titles = {
+          common: 'SUMMON COMPLETE',
+          rare: '✦ RARE SIGNAL ACQUIRED ✦',
+          epic: '★ EPIC SUMMON UNLOCKED ★',
+          legendary: '👑 LEGENDARY PRISM PULL!! 👑'
+        };
+        revealTitle.textContent = titles[best];
+
+        const starStr = { common: '★', rare: '★★', epic: '★★★', legendary: '★★★★' };
+        results.forEach((res, idx) => {
+          const ch = CHARACTERS[res.charId];
+          const sk = SKINS[res.skinId];
+          const rarMeta = GC.rarities[sk.rarity] || { label: sk.rarity, color: '#fff' };
+          const card = el('div', `gacha-holo-card rarity-${sk.rarity}`);
+          card.style.animationDelay = `${idx * 0.085}s`;
+          const starsEl = el('div', 'gacha-holo-stars', starStr[sk.rarity] || '★');
+          starsEl.style.color = rarMeta.color;
+          const url = window.FW2.Sprites.getSpriteUrl(res.charId);
+          const img = document.createElement('img');
+          img.className = 'gacha-holo-img';
+          if (url) img.src = url;
+          img.alt = `${sk.name} ${ch.name}`;
+          img.style.filter = sk.filter || '';
+          const badge = el('span', 'badge ' + (res.isNew ? 'green' : 'gold'), res.isNew ? 'NEW!' : `DUPE +${res.refund}T`);
+          const nameEl = el('div', 'info-card-head', sk.name);
+          nameEl.style.position = 'relative'; nameEl.style.zIndex = '1';
+          const heroEl = el('div', 'info-meta', ch.name);
+          heroEl.style.position = 'relative'; heroEl.style.zIndex = '1';
+          const eqBtn = el('button', 'btn btn-small btn-ghost', state.equippedSkins[res.charId] === res.skinId ? 'Equipped' : 'Equip Now');
+          eqBtn.type = 'button';
+          eqBtn.style.position = 'relative'; eqBtn.style.zIndex = '1';
+          eqBtn.disabled = state.equippedSkins[res.charId] === res.skinId;
+          eqBtn.addEventListener('click', () => {
+            state.equippedSkins[res.charId] = res.skinId;
+            eqBtn.textContent = 'Equipped';
+            eqBtn.disabled = true;
+            window.FW2.Audio.sfx('confirm');
+            this.toast(`Equipped ${sk.name} on ${ch.name}!`, 'gold');
+            window.FW2.Game.autoSave();
+          });
+          card.append(starsEl, img, nameEl, heroEl, badge, eqBtn);
+          revealGrid.appendChild(card);
+        });
+
+        again1.disabled = state.tokens < GC.singleCost;
+        again10.disabled = state.tokens < GC.tenCost;
+        again1.textContent = `Roll 1× (${GC.singleCost} T)`;
+        again10.textContent = `Roll 10× (${GC.tenCost} T)`;
+      };
+
+      const triggerBurst = () => {
+        if (phase !== 'charge') return;
+        phase = 'burst';
+        flash.classList.remove('boom');
+        void flash.offsetWidth;
+        flash.classList.add('boom');
+        spawnExplosion();
+        if (best === 'legendary') {
+          window.FW2.Audio.sfx('crit');
+          window.FW2.Audio.sfx('levelup');
+          window.FW2.Audio.sfx('clock');
+        } else if (best === 'epic') {
+          window.FW2.Audio.sfx('levelup');
+          window.FW2.Audio.sfx('gacha');
+        } else {
+          window.FW2.Audio.sfx('gacha');
+        }
+        this._gachaTimers.push(setTimeout(renderRevealCards, 460));
+      };
+
+      // Rising suspense audio + fake-out signal escalation
+      window.FW2.Audio.sfx('warp');
+      if (best === 'rare' || best === 'epic' || best === 'legendary') {
+        this._gachaTimers.push(setTimeout(() => {
+          if (phase !== 'charge') return;
+          chargeLbl.textContent = best === 'legendary' ? '★ LEGENDARY SIGNAL!! ★' : best === 'epic' ? 'EPIC SIGNAL DETECTED!' : 'RARE SIGNAL!';
+          window.FW2.Audio.sfx('buff');
+        }, 520));
+      }
+      this._gachaTimers.push(setTimeout(triggerBurst, best === 'legendary' ? 1180 : 940));
+
+      skipBtn.onclick = () => {
+        this._gachaTimers.forEach(tm => clearTimeout(tm));
+        this._gachaTimers = [];
+        spawnExplosion();
+        renderRevealCards();
+      };
+      again1.onclick = () => {
+        this.stopGachaCinematic();
+        ov.hidden = true;
+        this.rollGacha(1, state);
+      };
+      again10.onclick = () => {
+        this.stopGachaCinematic();
+        ov.hidden = true;
+        this.rollGacha(10, state);
+      };
+      closeBtn.onclick = () => {
+        this.stopGachaCinematic();
+        ov.hidden = true;
+        this.openPartyDialog('gacha');
+      };
+
+      const loop = (now) => {
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        t += dt;
+        const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2;
+        ctx.clearRect(0, 0, w, h);
+
+        // Twinkling cosmic background stars
+        for (const s of stars) {
+          const a = 0.25 + 0.65 * Math.abs(Math.sin(t * s.sp + s.tw));
+          ctx.fillStyle = `rgba(255,255,255,${a})`;
+          ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Rotating volumetric god-rays
+        ctx.save();
+        ctx.translate(cx, cy);
+        const rayCount = best === 'legendary' ? 24 : 16;
+        const maxR = Math.hypot(cx, cy) * 1.15;
+        ctx.rotate(t * (phase === 'charge' ? 0.65 : 0.22));
+        for (let i = 0; i < rayCount; i++) {
+          ctx.rotate((Math.PI * 2) / rayCount);
+          const col = best === 'legendary' ? pal.cols[i % pal.cols.length] : pal.accent;
+          const grad = ctx.createLinearGradient(0, 0, maxR, 0);
+          grad.addColorStop(0, col);
+          grad.addColorStop(1, 'transparent');
+          ctx.globalAlpha = phase === 'charge' ? 0.22 : (best === 'legendary' ? 0.16 : 0.08);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(maxR, -maxR * 0.055);
+          ctx.lineTo(maxR, maxR * 0.055);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Spiraling energy comets during charge
+        if (phase === 'charge') {
+          for (const cm of comets) {
+            cm.angle += cm.speed * dt;
+            cm.radius = Math.max(12, cm.radius - cm.pull * dt);
+            const x = cx + Math.cos(cm.angle) * cm.radius;
+            const y = cy + Math.sin(cm.angle) * cm.radius;
+            ctx.fillStyle = cm.color;
+            ctx.shadowColor = cm.color;
+            ctx.shadowBlur = 14;
+            ctx.beginPath(); ctx.arc(x, y, cm.size, 0, Math.PI * 2); ctx.fill();
+            ctx.shadowBlur = 0;
+          }
+        }
+
+        // Shockwave rings
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const sw = shockwaves[i];
+          sw.r += dt * 980;
+          sw.alpha -= dt * 1.35;
+          if (sw.alpha <= 0) { shockwaves.splice(i, 1); continue; }
+          ctx.save();
+          ctx.globalAlpha = sw.alpha;
+          ctx.strokeStyle = sw.color;
+          ctx.lineWidth = sw.lw * sw.alpha;
+          ctx.beginPath(); ctx.arc(cx, cy, sw.r, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+
+        // Explosive sparks / stars
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= 0.96;
+          p.vy = p.vy * 0.96 + 180 * dt;
+          p.life -= dt;
+          if (p.life <= 0) { particles.splice(i, 1); continue; }
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
+          if (p.star) drawStarShape(p.x, p.y, p.r, p.color);
+          else {
+            ctx.fillStyle = p.color;
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // Subtle ambient confetti rain on Legendary reveal
+        if (phase === 'reveal' && (best === 'legendary' || best === 'epic') && Math.random() < (best === 'legendary' ? 0.55 : 0.22)) {
+          particles.push({
+            x: Math.random() * w, y: -10,
+            vx: (Math.random() - 0.5) * 60, vy: 80 + Math.random() * 140,
+            r: 2.5 + Math.random() * 3.5,
+            color: pal.cols[Math.floor(Math.random() * pal.cols.length)],
+            life: 3.2, maxLife: 3.2, star: Math.random() < 0.65
+          });
+        }
+
+        this._gachaRAF = requestAnimationFrame(loop);
+      };
+      this._gachaRAF = requestAnimationFrame(loop);
     },
 
     // --- FULL-SCREEN "A NEW CHALLENGER HAS ARRIVED!" FLASHBANG ---

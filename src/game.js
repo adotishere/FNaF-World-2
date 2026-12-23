@@ -2,44 +2,23 @@
 (function () {
   window.FW2 = window.FW2 || {};
 
+  const Engine = window.FW2.Engine;
   const SAVE_PREFIX = 'fw2_save_slot_';
   const { TILE, COLS, ROWS } = window.FW2.Maps;
 
-  function xpNeeded(level) {
-    return 120 + (level - 1) * 95;
-  }
-
   function getCharStats(id, state) {
     const base = window.FW2.Data.CHARACTERS[id];
-    const lvl = (state.roster[id] && state.roster[id].level) || 1;
-    const growth = 1 + (lvl - 1) * 0.16;
+    const level = (state.roster[id] && state.roster[id].level) || 1;
     const sk = state.skills || [];
-    const allM = sk.includes('flp4') ? 1.12 : 1;
-    const hpM = (1 + (sk.includes('def1') ? 0.12 : 0) + (sk.includes('def4') ? 0.2 : 0)) * allM;
-    const atkM = (1 + (sk.includes('atk1') ? 0.1 : 0) + (sk.includes('atk4') ? 0.2 : 0)) * allM;
-    const defM = (1 + (sk.includes('def2') ? 0.12 : 0)) * allM;
-    const findSpd = (state.equippedChips || []).includes('find_chars') ? 1.1 : 1;
-    const spdM = (1 + (sk.includes('flp1') ? 0.12 : 0)) * allM * findSpd;
-    return {
-      maxHp: Math.round(base.hp * growth * hpM),
-      atk: Math.round(base.atk * growth * atkM),
-      def: Math.round(base.def * growth * defM),
-      spd: Math.round(base.spd * (1 + (lvl - 1) * 0.05) * spdM)
-    };
+    const flags = Engine.bits(...['flp4','def1','def4','atk1','atk4','def2','flp1'].map(k => sk.includes(k)), (state.equippedChips || []).includes('find_chars'));
+    const stats=Engine.charStats(base, level, flags); return window.FW2.Progression?.stats(state,id,stats)||stats;
   }
 
   function awardXp(id, amount, state) {
     const r = state.roster[id];
     if (!r) return false;
-    r.xp += amount;
-    let leveled = false;
-    while (r.xp >= xpNeeded(r.level)) {
-      r.xp -= xpNeeded(r.level);
-      r.level++;
-      leveled = true;
-      const stats = getCharStats(id, state);
-      r.hp = stats.maxHp;
-    }
+    const leveled = Engine.awardXp(r, amount);
+    if (leveled) r.hp = getCharStats(id, state).maxHp;
     return leveled;
   }
 
@@ -53,7 +32,7 @@
     }
     return {
       currentMap: 'hills',
-      player: { x: 4.5, y: 7.5, facing: 1 },
+      player: { x: 4.5, y: 7.5, facing: 1, direction: 'down' },
       unlockedChars: ['freddy', 'bonnie', 'chica'],
       activeParty: ['freddy', 'bonnie', 'chica'],
       roster,
@@ -97,6 +76,7 @@
 
   function hydrateState(s) {
     if (!s) return createFreshState();
+    s.player.direction ||= s.player.facing===-1?'left':'down';
     s.roster = s.roster || {};
     for (const id of Object.keys(window.FW2.Data.CHARACTERS)) {
       if (!s.roster[id]) s.roster[id] = { level: 1, xp: 0, hp: window.FW2.Data.CHARACTERS[id].hp };
@@ -130,6 +110,7 @@
         if (alive) s.activeParty.push(alive);
       }
     }
+    window.FW2.GachaEconomy?.init(s);window.FW2.Progression?.hydrate(s); if(s.fakeBought&&s.noAds)window.FW2.Store?.buy('noads');window.FW2.Store?.apply(s);
     return s;
   }
 
@@ -157,16 +138,20 @@
     lastFrame: 0,
     transitionAlpha: 0,
     selectedDifficulty: 'normal',
+    activeSlot: 1,
+    glitchRoutes: GLITCH_TREES,
     sprinting: false,
 
     init() {
       this.canvas = document.getElementById('game-canvas');
       this.ctx = this.canvas.getContext('2d');
       this.maps = window.FW2.Maps.create();
+      window.FW2.Completion?.importSlots();
       window.FW2.UI.init();
       window.FW2.UI.setScreen('title');
 
       this.bindInputs();
+      const reloadEntitlements=()=>{if(this.state&&window.FW2.Store?.sync(this.state,this.activeSlot)){this.autoSave();window.FW2.UI.updateHUD(this.state,this.maps[this.state.currentMap]);}};window.addEventListener('pageshow',reloadEntitlements);window.addEventListener('storage',e=>{if(e.key===window.FW2.Store?.KEY||e.key===SAVE_PREFIX+this.activeSlot)reloadEntitlements();});
       this.lastFrame = performance.now();
       requestAnimationFrame((t) => this.loop(t));
     },
@@ -174,6 +159,7 @@
     bindInputs() {
       window.addEventListener('keydown', (e) => {
         const key = e.key.toLowerCase();
+        if(window.FW2.UI.gachaActive){if(key==='f'&&!e.repeat){e.preventDefault();window.FW2.UI.skipGacha?.();}else if((key==='enter'||key===' ')&&!e.repeat&&!e.target?.closest?.('button,[role=button]')){e.preventDefault();window.FW2.UI.nextGacha?.();}return;}
         if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
           if (!window.FW2.UI.isAnyModalOpen()) e.preventDefault();
         }
@@ -181,6 +167,8 @@
 
         if (this.mode === 'battle' && window.FW2.Battle.active) {
           if (key === '1') window.FW2.Battle.playerMove(0, this.state);
+          else if (key === 'r' && !e.repeat) window.FW2.Battle.tryRun(this.state);
+          else if (key === 'c' && !e.repeat) window.FW2.Battle.clockPower(this.state);
           else if (key === '2') window.FW2.Battle.playerMove(1, this.state);
           else if (key === '3') window.FW2.Battle.playerMove(2, this.state);
           else if (key === 'tab' || key === 'q') { e.preventDefault(); window.FW2.Battle.swapTeam(this.state); }
@@ -203,6 +191,9 @@
         if (this.mode === 'overworld' && !window.FW2.UI.isAnyModalOpen()) {
           if (key === ' ' || key === 'enter' || key === 'e') this.tryInteract();
           else if (key === 'p') window.FW2.UI.openPartyDialog('roster');
+          else if (key === 'g') window.FW2.UI.openGacha();
+          else if (key === 'b') window.FW2.UI.openPartyDialog('backpack');
+          else if (key === 'i') window.FW2.UI.openPartyDialog('items');
           else if (key === 'm') window.FW2.UI.openMapDialog();
           else if (key === 'f') window.FW2.UI.toggleFullscreen();
           else if (key === 'f9') { e.preventDefault(); window.FW2.UI.openCheatDialog(); }
@@ -263,7 +254,10 @@
 
     startNewGame() {
       window.FW2.Audio.init();
-      this.state = createFreshState();
+      if (this.state) window.FW2.Completion?.capture(this.state);
+      window.FW2.Completion?.importSlots();
+      this.activeSlot=1;this.state = hydrateState(createFreshState());
+      window.FW2.Completion?.idFor(this.state);
       this.state.difficulty = this.selectedDifficulty || 'normal';
       this.initMapPatrols('hills');
       this.mode = 'overworld';
@@ -284,6 +278,7 @@
     },
 
     returnToTitle() {
+      if (this.state) window.FW2.Completion?.capture(this.state);
       window.FW2.Battle.active = false;
       window.FW2.UI.closeDialogue(false);
       this.mode = 'title';
@@ -312,6 +307,9 @@
 
     saveSlot(slot) {
       try {
+        window.FW2.Store?.sync(this.state,this.activeSlot); window.FW2.Progression?.scan(this.state); window.FW2.Store?.apply(this.state);
+        window.FW2.Completion?.captureSlot(slot);
+        window.FW2.Completion?.capture(this.state);
         const payload = {
           state: this.state,
           savedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -324,7 +322,7 @@
     },
 
     autoSave() {
-      if (this.state) this.saveSlot(1);
+      if (this.state) this.saveSlot(this.activeSlot||1);
     },
 
     loadSlot(slot) {
@@ -332,7 +330,10 @@
         const raw = localStorage.getItem(SAVE_PREFIX + slot);
         if (!raw) return;
         const parsed = JSON.parse(raw);
-        this.state = hydrateState(parsed.state);
+        if (this.state) window.FW2.Completion?.capture(this.state);
+        this.activeSlot=Number(slot);this.state = hydrateState(parsed.state);
+        window.FW2.Completion?.idFor(this.state, slot);
+        window.FW2.Completion?.capture(this.state, slot);
         window.FW2.Audio.init();
         this.mode = 'overworld';
         this.initMapPatrols(this.state.currentMap);
@@ -376,13 +377,14 @@
       const s = this.state;
       if (!s) return '';
       const totalClocks = Object.keys(window.FW2.Data.CLOCK_INFO).length;
-      if (s.clocks.length < totalClocks) {
-        const next = Object.values(window.FW2.Data.CLOCK_INFO).find(c => !s.clocks.includes(c.id));
+      if (s.clocks.filter(id=>!id.startsWith('time_')).length < 8) {
+        const next = Object.values(window.FW2.Data.CLOCK_INFO).find(c => !c.id.startsWith('time_') && !s.clocks.includes(c.id));
         return `Recover ${next.name} (${next.zone})`;
       }
+      if(s.endingsSeen.includes('true')||s.endingsSeen.includes('normal'))return 'Explore, forge equipment and complete the archive!';
       if (s.currentMap !== 'flipside') return 'Enter Flipside Core Portal (Deep Mine)';
       if (!s.defeatedBosses.includes('boss_malware')) return 'Defeat Malware Chica';
-      if (!s.defeatedBosses.includes('boss_nullbear')) return 'Defeat NULL-BEAR!';
+      const final=s.logs.length>=(window.FW2.Progression?.logThreshold||16)?'boss_chronarch':'boss_nullbear';if(!s.defeatedBosses.includes(final))return 'Defeat '+window.FW2.Data.ENEMIES[final].name+'!';if(s.clocks.length<totalClocks)return 'Recover remaining clocks and complete the archive!';
       return 'Animatronica Saved — Explore Secrets!';
     },
 
@@ -425,11 +427,7 @@
     },
 
     isSolid(mapDef, cx, cy) {
-      const tx = Math.floor(cx);
-      const ty = Math.floor(cy);
-      if (tx < 0 || tx >= COLS || ty < 0 || ty >= ROWS) return true;
-      const cell = mapDef.grid[ty][tx];
-      return cell === 'T' || cell === 'W' || cell === 'R';
+      return Engine.solid(mapDef, cx, cy);
     },
 
     healWholeParty() {
@@ -452,17 +450,19 @@
       const meta = (window.FW2.Data.ACHIEVEMENTS || []).find(a => a.id === id);
       if (!meta) return;
       s.achievements.push(id);
+      window.FW2.Completion?.capture(s);
       window.FW2.UI.toast(`Trophy: ${meta.name}!`, 'gold');
     },
 
     checkAchievements() {
       const s = this.state;
       if (!s) return;
+      window.FW2.Progression?.scan(s);
       if ((s.seenEnemies || []).length >= 1) this.unlockAchievement('first_win');
       if (s.unlockedChars.length >= 8) this.unlockAchievement('recruit_8');
       if (s.unlockedChars.length >= 16) this.unlockAchievement('recruit_16');
       if (s.unlockedChars.length >= Object.keys(window.FW2.Data.CHARACTERS).length) this.unlockAchievement('recruit_24');
-      if (s.clocks.length >= Object.keys(window.FW2.Data.CLOCK_INFO).length) this.unlockAchievement('clocks_5');
+      if (s.clocks.filter(id=>!id.startsWith('time_')).length>=8) this.unlockAchievement('clocks_5');
       if (s.logs.length >= 5) this.unlockAchievement('logs_5');
       if ((s.inventory.red_pearl || 0) > 0) this.unlockAchievement('pearl');
       if (s.endingsSeen.includes('true')) this.unlockAchievement('ending_true');
@@ -473,6 +473,7 @@
           window.FW2.UI.toast(`Ending #${en.num}: ${en.title}!`, 'gold');
         });
       }
+      window.FW2.Completion?.capture(s);
     },
 
     startColiseumWave(waveIdx = 0) {
@@ -517,6 +518,7 @@
       const py = this.state.player.y;
       const dist = (x, y) => Math.hypot(px - (x + 0.5), py - (y + 0.5));
 
+      if(mapDef.id==='hills'&&dist(11,3)<1.6){this.interactCooldown=0.5;const n=this.state.clocks.length;window.FW2.UI.startDialogue([{speaker:'Grand Clock',sprite:'fredbear',tag:'Temporal resonance',text:n?('Your '+n+' recovered clocks grant '+(n*1.2).toFixed(1)+'% HP and '+(n*.8).toFixed(1)+'% ATK. Press C in battle to freeze enemies for '+(2+Math.min(6,n*.25)).toFixed(1)+' seconds once per fight. The tower also restores your party.'): 'Recover your first timepiece to awaken the Grand Clock.'}],()=>{if(n)this.healWholeParty();});return;}
       // Cupcake Dash Arcade Cabinet (Pinwheel Funhouse)
       const arc = ARCADE_SPOT[this.state.currentMap];
       if (arc && dist(arc.x, arc.y) < 1.9) {
@@ -572,6 +574,8 @@
         }
       }
 
+      // Collectible clock timepieces
+      for(const c of mapDef.clocks||[]){if(!this.state.clocks.includes(c.id)&&dist(c.x,c.y)<1.8){this.state.clocks.push(c.id);window.FW2.Audio.sfx("clock");window.FW2.UI.toast("Recovered "+window.FW2.Data.CLOCK_INFO[c.id].name+"! Passive HP/ATK boost and battle time power.","gold");this.checkAchievements();this.autoSave();window.FW2.UI.updateHUD(this.state,mapDef);return;}}
       // Memory Logs
       for (const lg of mapDef.logs || []) {
         if (dist(lg.x, lg.y) < 1.8) {
@@ -584,7 +588,7 @@
             window.FW2.UI.toast(`Decrypted ${info.title}!`, 'pink');
           }
           window.FW2.UI.startDialogue([
-            { speaker: info.title, sprite: 'shadow_bonnie', tag: `Memory Log (${this.state.logs.length}/5)`, text: info.text }
+            { speaker: info.title, sprite: 'shadow_bonnie', tag: `Memory Log (${this.state.logs.length}/${Object.keys(window.FW2.Data.MEMORY_LOGS).length})`, text: info.text }
           ], () => {
             window.FW2.UI.updateHUD(this.state, mapDef);
             this.autoSave();
@@ -635,8 +639,8 @@
             this.warpTo(p.to || 'sublevel4', p.tx || 3, p.ty || 7);
             return;
           }
-          if (p.reqClocks && this.state.clocks.length < p.reqClocks) {
-            window.FW2.UI.toast(`Need ${p.reqClocks} Core Clocks (${this.state.clocks.length}/${p.reqClocks})`, 'red');
+          if (p.reqClocks && this.state.clocks.filter(id=>!id.startsWith('time_')).length < p.reqClocks) {
+            window.FW2.UI.toast(`Need ${p.reqClocks} boss Core Clocks (${this.state.clocks.filter(id=>!id.startsWith("time_")).length}/${p.reqClocks})`, 'red');
             window.FW2.Audio.sfx('cancel');
             return;
           }
@@ -647,17 +651,18 @@
 
       // Bosses
       for (const b of mapDef.bosses || []) {
-        if (!this.state.defeatedBosses.includes(b.id) && dist(b.x, b.y) < 2.2) {
+        if (dist(b.x, b.y) < 2.2) {
           this.interactCooldown = 0.5;
           if (b.requiresBeacons && !this.state.beaconsSolved) {
             window.FW2.UI.toast('Light Beacons 1 → 2 → 3 first to break the seal!', 'red');
             window.FW2.Audio.sfx('cancel');
             return;
           }
-          const introLine = b.finalBoss
+          const alternate=b.finalBoss&&this.state.logs.length>=(window.FW2.Progression?.logThreshold||16);
+          const introLine = alternate ? [{speaker:'The Chronarch',sprite:'boss_chronarch',tag:'Alternate Final Boss',text:'You have decoded the forbidden archive. The ordinary guardian can no longer stand in your way. Face the keeper of time!'}] : b.finalBoss
             ? [{ speaker: 'NULL-BEAR', sprite: 'boss_nullbear', tag: 'Final Boss', text: 'Welcome to the Flipside Core. You came to erase the scraps again? Come then — prove this world deserves to stay!' }]
             : [{ speaker: b.name, sprite: b.sprite, tag: 'Boss Encounter', text: `You challenge ${b.name}! Prepare your party!` }];
-          window.FW2.UI.startDialogue(introLine, () => this.startBossBattle(b));
+          if(alternate&&this.state.defeatedBosses.includes(b.id)){introLine[0].choices=[{label:'Challenge the Chronarch',onChoose:()=>this.startBossBattle(b)},{label:'Rematch NULL-BEAR',onChoose:()=>this.startBossBattle({...b,forceNormal:true})},{label:'Leave',onChoose:()=>{}}];window.FW2.UI.startDialogue(introLine);}else window.FW2.UI.startDialogue(introLine, () => this.startBossBattle(b));
           return;
         }
       }
@@ -668,7 +673,7 @@
         if (dist(n.x, n.y) < 2.0) {
           this.interactCooldown = 0.4;
           if (n.kind === 'fredbear') {
-            const lines = this.state.clocks.length >= Object.keys(window.FW2.Data.CLOCK_INFO).length
+            const lines = this.state.clocks.filter(id=>!id.startsWith('time_')).length>=8
               ? window.FW2.Data.DIALOGUES.fredbear_ready
               : this.state.seenFlags.includes('intro')
                 ? window.FW2.Data.DIALOGUES.fredbear_progress
@@ -735,6 +740,8 @@
     },
 
     startBossBattle(bossMeta) {
+      if(bossMeta.finalBoss && !bossMeta.forceNormal && window.FW2.Progression && this.state.logs.length>=window.FW2.Progression.logThreshold) bossMeta={...bossMeta,id:"boss_chronarch",group:["boss_chronarch"],name:"The Chronarch",alternate:true};
+      bossMeta={...bossMeta,rematch:this.state.defeatedBosses.includes(bossMeta.id)};
       this.mode = 'battle';
       window.FW2.Battle.start(this.state, bossMeta.group, { isBoss: true, bossMeta }, (res, meta) => {
         this.onBattleComplete(res, meta, null);
@@ -791,7 +798,9 @@
         const isHardcore = this.state.difficulty === 'hardcore' || this.state.difficulty === 'hc_nuz';
         if (isHardcore) {
           window.FW2.UI.showWasted('HARDCORE WIPE — Save Permanently Deleted!', () => {
-            try { localStorage.removeItem(SAVE_PREFIX + 1); } catch (_) {}
+            window.FW2.Completion?.capture(this.state, null, 'Hardcore wipe');
+            window.FW2.Completion?.captureSlot(this.activeSlot||1);
+            try { localStorage.removeItem(SAVE_PREFIX + (this.activeSlot||1)); } catch (_) {}
             this.state = null;
             this.mode = 'title';
             window.FW2.UI.setScreen('title');
@@ -805,6 +814,7 @@
         const anyAlive = this.state.unlockedChars.some(id => !deadList.includes(id));
         if (isNuz && !anyAlive) {
           window.FW2.UI.showWasted('NUZLOCKE WIPE — All Animatronics Fell!', () => {
+            window.FW2.Completion?.capture(this.state, null, 'Nuzlocke wipe');
             this.state = null;
             this.mode = 'title';
             window.FW2.UI.setScreen('title');
@@ -823,6 +833,7 @@
         });
         return;
       } else if (result === 'win') {
+        window.FW2.Completion?.capture(this.state);
         if (!bossMeta && (this.state.battlesWon || 0) > 0 && (this.state.battlesWon % 3) === 0) {
           this.state.skillPoints = (this.state.skillPoints || 0) + 1;
           window.FW2.UI.toast('+1 Skill Point! (Party → Skill Tree)', 'pink');
@@ -833,11 +844,12 @@
         }
         if (!bossMeta) {
           // Authentic FNaF World "A NEW CHALLENGER!" duel (works on both roaming mobs & random encounters!)
-          const locked = Object.keys(window.FW2.Data.CHARACTERS).filter(id => !this.state.unlockedChars.includes(id));
+          const locked = Object.keys(window.FW2.Data.CHARACTERS).filter(id => !this.state.unlockedChars.includes(id) && id!=="god");
           const chance = this.state.equippedChips.includes('find_chars') ? 0.65 : 0.2;
           if (locked.length > 0 && Math.random() < chance && !window.FW2.UI.isDialogueOpen()) {
             const pickId = locked[Math.floor(Math.random() * locked.length)];
             const ch = window.FW2.Data.CHARACTERS[pickId];
+            this.autoSave();
             this.mode = 'overworld';
             window.FW2.UI.setScreen('overworld');
             window.FW2.UI.triggerChallengerFlash(pickId, () => {
@@ -867,10 +879,10 @@
             this.state.clocks.push(bossMeta.clock);
             this.state.skillPoints = (this.state.skillPoints || 0) + 1;
             window.FW2.Audio.sfx('clock');
-            window.FW2.UI.toast(`Recovered ${window.FW2.Data.CLOCK_INFO[bossMeta.clock].name}! (${this.state.clocks.length}/8) +1 SP!`, 'gold');
+            window.FW2.UI.toast(`Recovered ${window.FW2.Data.CLOCK_INFO[bossMeta.clock].name}! (${this.state.clocks.length}/${Object.keys(window.FW2.Data.CLOCK_INFO).length}) +1 SP!`, 'gold');
           }
           this.autoSave();
-          if (bossMeta.secretBoss) {
+          if (bossMeta.secretBoss && !bossMeta.rematch) {
             if (!this.state.endingsSeen.includes('secret')) this.state.endingsSeen.push('secret');
             this.mode = 'overworld';
             window.FW2.UI.setScreen('overworld');
@@ -878,9 +890,9 @@
             window.FW2.UI.showEnding('secret');
             return;
           }
-          if (bossMeta.finalBoss) {
+          if (bossMeta.finalBoss && !bossMeta.rematch) {
             if (this.state.difficulty === 'hard') this.unlockAchievement('hard_clear');
-            const key = this.state.logs.length >= 3 ? 'true' : 'normal';
+            const key = bossMeta.alternate ? 'true' : 'normal';
             if (!this.state.endingsSeen.includes(key)) this.state.endingsSeen.push(key);
             this.mode = 'overworld';
             window.FW2.UI.setScreen('overworld');
@@ -896,6 +908,7 @@
       window.FW2.UI.setScreen('overworld');
       window.FW2.UI.updateHUD(this.state, mapDef);
       window.FW2.Audio.playMusic(mapDef.music);
+      this.autoSave();
     },
 
     afterEndingContinue() {
@@ -905,7 +918,7 @@
     },
 
     updateOverworld(dt) {
-      if (window.FW2.UI.isAnyModalOpen() || window.FW2.UI.isDialogueOpen()) return;
+      if (window.FW2.UI.isAnyModalOpen() || window.FW2.UI.isDialogueOpen()) { this.playerMoving=false; return; }
       const mapDef = this.maps[this.state.currentMap];
       if (this.interactCooldown > 0) this.interactCooldown -= dt;
       if (this.enemyCooldown > 0) this.enemyCooldown -= dt;
@@ -933,18 +946,13 @@
         }
       }
 
+      this.playerMoving=false;
       if (dx !== 0 || dy !== 0) {
-        const len = Math.hypot(dx, dy);
-        dx /= len; dy /= len;
-        const isSprinting = !!(this.sprinting || this.keys['shift']);
-        const spd = isSprinting ? 9.4 : 5.4;
-        if (dx < -0.1) this.state.player.facing = -1;
-        else if (dx > 0.1) this.state.player.facing = 1;
-
-        const nx = this.state.player.x + dx * spd * dt;
-        const ny = this.state.player.y + dy * spd * dt;
-        if (!this.isSolid(mapDef, nx, this.state.player.y)) this.state.player.x = nx;
-        if (!this.isSolid(mapDef, this.state.player.x, ny)) this.state.player.y = ny;
+        const p=this.state.player,oldX=p.x,oldY=p.y;
+        p.direction=window.FW2.OverworldSprites?.direction(dx,dy,p.direction)||p.direction||'down';
+        Engine.move(mapDef, p, dx, dy, dt, this.sprinting || this.keys['shift']);
+        this.playerMoving=Math.hypot(p.x-oldX,p.y-oldY)>0.0001;
+        if(this.playerMoving)p.direction=window.FW2.OverworldSprites?.direction(p.x-oldX,p.y-oldY,p.direction)||p.direction;
 
         // Authentic FNaF World random walking chance encounters!
         if (this.state.randomEncounters !== false && this.enemyCooldown <= 0 && mapDef.enemies && mapDef.enemies.length) {
@@ -961,7 +969,7 @@
 
       // Auto-heal subtle sparkle when standing right on a fountain
       for (const f of mapDef.fountains || []) {
-        if (Math.hypot(this.state.player.x - (f.x + 0.5), this.state.player.y - (f.y + 0.5)) < 0.65) {
+        if (Engine.near(this.state.player.x, this.state.player.y, f.x + 0.5, f.y + 0.5, 0.65)) {
           let needed = false;
           for (const id of this.state.unlockedChars) {
             if (this.state.roster[id].hp < getCharStats(id, this.state).maxHp) needed = true;
@@ -989,71 +997,52 @@
           if (p.respawn <= 0) p.hidden = false;
           continue;
         }
-        p.x += p.dir * e.patrol.speed * dt;
-        if (p.x > e.patrol.bx + 0.5) { p.x = e.patrol.bx + 0.5; p.dir = -1; }
-        if (p.x < e.patrol.ax + 0.5) { p.x = e.patrol.ax + 0.5; p.dir = 1; }
+        Engine.patrol(p, e, dt);
 
-        if (this.enemyCooldown <= 0 && Math.hypot(this.state.player.x - p.x, this.state.player.y - p.y) < 0.72) {
+        if (this.enemyCooldown <= 0 && Engine.near(this.state.player.x, this.state.player.y, p.x, p.y, 0.72)) {
           this.startMobBattle(e);
           return;
         }
       }
     },
 
+    terrainLayer(mapDef) {
+      const revision = window.FW2.Sprites.getPropRevision() + (window.FW2.Scenery.getTextureRevision?.() || 0);
+      if (this.terrainCache && this.terrainCache.map === mapDef && this.terrainCache.revision === revision) return this.terrainCache;
+      const canvas = this.terrainCache ? this.terrainCache.canvas : document.createElement('canvas');
+      canvas.width = COLS * TILE;
+      canvas.height = ROWS * TILE;
+      const ctx = canvas.getContext('2d');
+      const water = [];
+      // Two passes preserve scenery silhouettes and eliminate cut-off bush edges.
+      const scenery = window.FW2.Scenery;
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const ch = mapDef.grid[r][c];
+          scenery.ground(ctx, mapDef, c, r, ch, TILE);
+          if (ch === 'W') water.push([c, r]);
+        }
+      }
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          scenery.obstacle(ctx, mapDef, c, r, mapDef.grid[r][c], TILE);
+        }
+      }
+
+      this.terrainCache = { map: mapDef, revision, canvas, water };
+      return this.terrainCache;
+    },
+
     renderOverworld(mapDef, isTitleAttract = false) {
       const ctx = this.ctx;
       const { drawHero, drawEnemy } = window.FW2.Sprites;
 
-      // Ground tiles
-      for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
-          const ch = mapDef.grid[r][c];
-          const x = c * TILE, y = r * TILE;
-          const checker = (r + c) % 2 === 0;
-          if (ch === 'P') {
-            ctx.fillStyle = mapDef.path;
-            ctx.fillRect(x, y, TILE, TILE);
-            ctx.fillStyle = checker ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)';
-            ctx.fillRect(x, y, TILE, TILE);
-          } else if (ch === 'W') {
-            const shimmer = Math.sin(this.time * 2.5 + r + c) * 0.08;
-            ctx.fillStyle = mapDef.water;
-            ctx.fillRect(x, y, TILE, TILE);
-            ctx.fillStyle = `rgba(255,255,255,${0.12 + shimmer})`;
-            ctx.fillRect(x + 6, y + 14 + Math.sin(this.time * 3 + c) * 3, 28, 3);
-          } else if (ch === 'T') {
-            ctx.fillStyle = mapDef.bg;
-            ctx.fillRect(x, y, TILE, TILE);
-            const bProp = mapDef.biome === 'woods' ? 'bush_woods' : mapDef.biome === 'lake' ? 'bush_lake' : 'bush_hills';
-            if (!window.FW2.Sprites.drawProp(ctx, bProp, x + 20, y + 18, 46, 46)) {
-              ctx.fillStyle = mapDef.wall;
-              ctx.beginPath(); ctx.arc(x + 20, y + 18, 17, 0, Math.PI * 2); ctx.fill();
-            }
-          } else if (ch === 'R') {
-            ctx.fillStyle = mapDef.bg;
-            ctx.fillRect(x, y, TILE, TILE);
-            const rProp = mapDef.biome === 'dusting' ? 'rock_snow'
-              : mapDef.biome === 'christmas' ? 'rock_christmas'
-              : mapDef.biome === 'halloween' ? 'rock_halloween'
-              : (mapDef.biome === 'mine' || mapDef.biome === 'subtunnel') ? 'rock_mine'
-              : 'rock_dark';
-            if (!window.FW2.Sprites.drawProp(ctx, rProp, x + 20, y + 20, 44, 44)) {
-              ctx.fillStyle = mapDef.wall;
-              ctx.beginPath(); ctx.roundRect(x + 2, y + 3, TILE - 4, TILE - 6, 8); ctx.fill();
-            }
-          } else {
-            ctx.fillStyle = mapDef.bg;
-            ctx.fillRect(x, y, TILE, TILE);
-            if (checker) {
-              ctx.fillStyle = 'rgba(255,255,255,0.04)';
-              ctx.fillRect(x, y, TILE, TILE);
-            }
-            if (mapDef.biome === 'flipside' && (r * 7 + c * 13) % 5 === 0) {
-              ctx.strokeStyle = 'rgba(91,224,255,0.22)';
-              ctx.strokeRect(x + 2, y + 2, TILE - 4, TILE - 4);
-            }
-          }
-        }
+      const terrain = this.terrainLayer(mapDef);
+      ctx.drawImage(terrain.canvas, 0, 0);
+      for (const [c, r] of terrain.water) {
+        const shimmer = Math.sin(this.time * 2.5 + r + c) * 0.08;
+        ctx.fillStyle = `rgba(255,255,255,${0.12 + shimmer})`;
+        ctx.fillRect(c * TILE + 6, r * TILE + 14 + Math.sin(this.time * 3 + c) * 3, 28, 3);
       }
 
       // Red glow on OMC corner of Lilygear Lake
@@ -1120,15 +1109,15 @@
         const tx = 11.5 * TILE, ty = 3.6 * TILE;
         window.FW2.Sprites.drawProp(ctx, 'clocktower', tx, ty, 78, 100);
         if (this.state) {
-          for (let i = 0; i < 8; i++) {
-            const ang = (Math.PI * 2 * i) / 8 - Math.PI / 2;
+          for (let i = 0; i < Object.keys(window.FW2.Data.CLOCK_INFO).length; i++) {
+            const ang = (Math.PI * 2 * i) / Object.keys(window.FW2.Data.CLOCK_INFO).length - Math.PI / 2;
             const ox = tx + Math.cos(ang) * 28;
             const oy = ty - 2 + Math.sin(ang) * 24;
             const lit = this.state.clocks.length > i;
             ctx.fillStyle = lit ? '#ffd45c' : 'rgba(20,24,44,0.7)';
             ctx.strokeStyle = lit ? '#fff' : 'rgba(255,255,255,0.35)';
             ctx.lineWidth = 1.4;
-            ctx.beginPath(); ctx.arc(ox, oy, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.arc(ox, oy, 2.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
           }
         }
       }
@@ -1162,7 +1151,7 @@
       // Portals (glossy PNG prop!)
       for (const p of mapDef.portals || []) {
         const x = (p.x + 0.5) * TILE, y = (p.y + 0.5) * TILE;
-        const unlocked = p.secret ? (st.inventory.red_pearl > 0) : (st.clocks.length >= (p.reqClocks || 0));
+        const unlocked = p.secret ? (st.inventory.red_pearl > 0) : (st.clocks.filter(id=>!id.startsWith('time_')).length >= (p.reqClocks || 0));
         ctx.save();
         ctx.globalAlpha = unlocked ? 1 : 0.48;
         const pulse = Math.sin(this.time * 5) * 3;
@@ -1232,7 +1221,7 @@
 
       // Bosses
       for (const b of mapDef.bosses || []) {
-        if (st.defeatedBosses.includes(b.id)) continue;
+        // Defeated bosses remain available for rematches.
         const x = (b.x + 0.5) * TILE, y = (b.y + 0.5) * TILE;
         if (b.requiresBeacons && !st.beaconsSolved) {
           ctx.strokeStyle = '#ff5b6e';
@@ -1241,10 +1230,10 @@
           ctx.beginPath(); ctx.arc(x, y, 32, 0, Math.PI * 2); ctx.stroke();
           ctx.setLineDash([]);
         }
-        drawEnemy(ctx, window.FW2.Data.ENEMIES[b.enemyId], x, y, 34, { time: this.time });
+        const alt=b.finalBoss&&st.logs.length>=(window.FW2.Progression?.logThreshold||16);drawEnemy(ctx, window.FW2.Data.ENEMIES[alt?'boss_chronarch':b.enemyId], x, y, 34, { time: this.time });
         ctx.fillStyle = '#ffd45c';
         ctx.font = 'bold 10px "Segoe UI", sans-serif';
-        ctx.fillText(b.name, x, y - 34);
+        ctx.fillText(alt?'The Chronarch':b.name, x, y - 34);
       }
 
       // Walk Target indicator
@@ -1255,16 +1244,17 @@
       }
 
       // Player Lead Character (+ faint follower offset!)
-      const lead = st.activeParty[0] || 'freddy';
-      if (st.activeParty[1]) {
-        drawHero(ctx, st.activeParty[1], (st.player.x - st.player.facing * 0.65) * TILE, (st.player.y + 0.08) * TILE, 26, {
-          time: this.time + 0.5, facing: st.player.facing
-        });
-      }
-      drawHero(ctx, lead, st.player.x * TILE, st.player.y * TILE, 32, {
-        time: this.time, facing: st.player.facing
-      });
-
+      for(const c of mapDef.clocks||[]){if(!st.clocks.includes(c.id)){const x=(c.x+0.5)*TILE,y=(c.y+0.5)*TILE;window.FW2.Sprites.drawProp(ctx,'clocktower',x,y,37,42);ctx.fillStyle='#fff4af';ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.fillText('CLOCK',x,y-22);}}
+      const lead = st.activeParty[0] || 'freddy',dir=st.player.direction||'down',moving=!!this.playerMoving;
+      const vec=window.FW2.OverworldSprites?.vectors[dir]||({left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[dir]||[0,1]);
+      const renderWalker=(id,x,y,size,t)=>{
+        if(window.FW2.OverworldSprites)window.FW2.OverworldSprites.draw(ctx,id,x*TILE,y*TILE,size,dir,moving,t,this.sprinting||this.keys['shift']);
+        else drawHero(ctx,id,x*TILE,y*TILE,size,{time:t,facing:dir.includes('left')?-1:1});
+      };
+      const follower=st.activeParty[1],fx=st.player.x-vec[0]*.67,fy=st.player.y-vec[1]*.67;
+      if(follower&&vec[1]>=0)renderWalker(follower,fx,fy,26,this.time+.15);
+      renderWalker(lead,st.player.x,st.player.y,32,this.time);
+      if(follower&&vec[1]<0)renderWalker(follower,fx,fy,26,this.time+.15);
       // Interaction prompt
       if (this.isNearInteractable(mapDef)) {
         const px = st.player.x * TILE, py = st.player.y * TILE - 34;
@@ -1331,13 +1321,15 @@
     isNearInteractable(mapDef) {
       const px = this.state.player.x, py = this.state.player.y;
       const near = (x, y, r = 1.9) => Math.hypot(px - (x + 0.5), py - (y + 0.5)) < r;
+      if(mapDef.id==='hills'&&near(11,3,1.6))return true;
       if ((mapDef.chests || []).some(c => !this.state.openedChests.includes(c.id) && near(c.x, c.y, 1.8))) return true;
       if (GLITCH_TREES[mapDef.id] && near(GLITCH_TREES[mapDef.id].x, GLITCH_TREES[mapDef.id].y, 1.9)) return true;
       if (ARCADE_SPOT[mapDef.id] && near(ARCADE_SPOT[mapDef.id].x, ARCADE_SPOT[mapDef.id].y, 1.9)) return true;
       if ((mapDef.logs || []).some(l => near(l.x, l.y, 1.8))) return true;
       if ((mapDef.beacons || []).some(b => near(b.x, b.y, 1.7))) return true;
       if ((mapDef.portals || []).some(p => near(p.x, p.y, 1.9))) return true;
-      if ((mapDef.bosses || []).some(b => !this.state.defeatedBosses.includes(b.id) && near(b.x, b.y, 2.2))) return true;
+      if ((mapDef.clocks || []).some(c=>!this.state.clocks.includes(c.id)&&near(c.x,c.y,1.8))) return true;
+      if ((mapDef.bosses || []).some(b => near(b.x, b.y, 2.2))) return true;
       if ((mapDef.npcs || []).some(n => !(n.kind === 'recruit' && this.state.unlockedChars.includes(n.charId)) && near(n.x, n.y, 2.0))) return true;
       return false;
     },
@@ -1364,3 +1356,6 @@
   window.FW2.Game = Game;
   window.addEventListener('DOMContentLoaded', () => Game.init());
 })();
+
+
+

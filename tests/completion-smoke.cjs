@@ -1,0 +1,16 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const saves=new Map();
+const context=vm.createContext({window:{},localStorage:{getItem:k=>saves.get(k)||null,setItem:(k,v)=>saves.set(k,v),removeItem:k=>saves.delete(k)}});
+for(const file of ['data','progression','store','maps','endings','completion'])vm.runInContext(fs.readFileSync('src/'+file+'.js','utf8'),context);
+const {Completion:C,Data:D}=context.window.FW2;
+const slot='fw2_save_slot_1';
+const hero=Object.keys(D.CHARACTERS)[0],hero2=Object.keys(D.CHARACTERS)[1],skin=Object.keys(D.SKINS)[0],item=Object.keys(D.ITEMS)[0];
+saves.set(slot,JSON.stringify({state:{difficulty:'normal',unlockedChars:[hero],ownedSkins:[hero+'__'+skin],inventory:{[item]:2},battlesWon:9}}));
+C.importSlots();assert.equal(C.runs().length,1);assert.equal(C.runs()[0].id,'legacy-slot-1');
+const second={difficulty:'hardcore',unlockedChars:[hero2],inventory:{[item]:1},battlesWon:2};C.capture(second);assert.equal(second.unlockedChars.length,1);assert.ok(second.runId);
+saves.set(slot,JSON.stringify({state:second}));C.capture(second,null,'Hardcore wipe');saves.delete(slot);
+const life=C.snapshot();assert.equal(life.unlockedChars.length,2);assert.equal(life.inventory[item],2);assert.equal(life.battlesWon,9);assert.equal(life.ownedSkins.length,1);
+assert.equal(C.snapshot(second.runId).unlockedChars.length,1);assert.equal(C.runs().length,2);assert.equal(C.runs().find(r=>r.id===second.runId).status,'Hardcore wipe');
+const summary=C.summary(life);assert.equal(summary.groups.find(g=>g.field==='ownedSkins').total,465);assert.equal(summary.groups.find(g=>g.field==='endingVariants').total,250);assert.ok(summary.done>0 && summary.percent>0 && summary.percent<100);
+C.capture(second);assert.equal(C.runs().length,2);assert.equal(C.runs().find(r=>r.id===second.runId).status,'Hardcore wipe');
+console.log('Completion smoke passed:',summary.groups.length,'categories,',summary.total,'objectives; legacy save import, wiped run retention, separate runs, unique union.');

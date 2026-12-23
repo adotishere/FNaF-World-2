@@ -1,3 +1,5 @@
 # Keep raw source compilation out of the public git repo
 ads/
 *.tmp
+
+rust-engine/target/

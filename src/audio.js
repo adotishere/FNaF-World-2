@@ -171,10 +171,26 @@
       src.stop(now + dur + 0.02);
     },
 
+    // Short, original arcade voice chirps. No speech playback or persistent audio.
+    talk(speaker, chunk, syllable = 0) {
+      if (this.muted || !/[\p{L}\p{N}]/u.test(chunk || '')) return;
+      if (!this.ctx) this.init();
+      if (!this.ctx || this.ctx.state === 'suspended') return;
+      let hash = 0;
+      for (const ch of String(speaker || 'Narrator')) hash = (Math.imul(hash, 31) + ch.charCodeAt(0)) >>> 0;
+      const base = 155 + hash % 265;
+      const pitch = base * (1 + ((syllable + hash) % 5 - 2) * 0.065);
+      this.tone(pitch, 0.041, 'triangle', 0.085, null, 0, pitch * 0.92);
+      this.tone(pitch * 2.02, 0.028, 'square', 0.025, null, 0.004);
+    },
     sfx(name) {
       if (!this.ctx) this.init();
       if (!this.ctx || this.muted) return;
       switch (name) {
+        case 'ui-click':
+          this.tone(610, 0.034, 'triangle', 0.085, null, 0, 830);
+          this.tone(1020, 0.022, 'sine', 0.035, null, 0.008);
+          break;
         case 'select':
           this.tone(740, 0.045, 'square', 0.1, null, 0, 920);
           break;
@@ -530,3 +546,4 @@
   }
   window.FW2.Audio = AudioEngine;
 })();
+

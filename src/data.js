@@ -586,7 +586,7 @@
       { speaker: 'Fredbear', sprite: 'fredbear', tag: 'Act I', text: 'Defeat Glitch-Hopper to recover the Spring Clock! Keep an eye out for Challengers, Memory Logs, Sub-Tunnels, and Lolbit’s Bytes!' }
     ],
     fredbear_progress: [
-      { speaker: 'Fredbear', sprite: 'fredbear', tag: 'Guide', text: 'There are 24 animatronics across 18 regions, 8 Core Clocks, 6 Side Quests, Byte upgrades, and the 6-Round Coliseum Boss Rush!' },
+      { speaker: 'Fredbear', sprite: 'fredbear', tag: 'Guide', text: 'There are 31 heroes, 20 regions, 8 boss Core Clocks and 20 hidden timepieces. Forge gear from foes and gather 16 logs to find the other final boss!' },
       { speaker: 'Fredbear', sprite: 'fredbear', tag: 'Tip', text: 'Use Warp Pads or press M to travel fast. Once all 8 Clocks shine, the Flipside Core opens in the Deep Mine.' }
     ],
     fredbear_ready: [
@@ -623,7 +623,7 @@
         "Which actually reminds me of a second story, about the time Lolbit tried to sell me a Byte that only beeped at 3 in the morning.",
         "It didn't shoot lasers, it didn't heal, it didn't even shield the party. It just hovered behind my shoulder and whispered, 'buy more pizza.'",
         "I asked Lolbit for a refund and Lolbit handed me a coupon for five percent off a coupon. Classic Glitch Booth economics.",
-        "You know, speaking of economics, did you check out that Gredex storefront yet? Nine hundred ninety-nine fake dollars to remove fake ads!",
+        "You know, speaking of economics, did you check out that Gredex storefront yet? The permanent Remove Ads Pass is just $2.99 in the simulated checkout.",
         "Back in my day, if a five-second video ad popped up mid-dungeon, we didn't complain. We just squinted politely and waited for the countdown.",
         "Of course, back in my day, the Skill Tree wasn't even a tree — it was just a loose sticky note taped to Fredbear's hat.",
         "Fredbear used to say, 'Keep your Clocks shiny and your Bytes charged.' He never said anything about the giant blinking red fish in Lilygear Lake.",
@@ -758,10 +758,10 @@
       title: 'TRUE ENDING — "Patch Applied"',
       color: '#5cf29b',
       paragraphs: [
-        'As NULL-BEAR staggers, the Memory Logs you decrypted swirl upward like golden fireflies, wrapping the fractured code in warm light.',
-        'Freddy steps forward and extends a paw instead of a finishing blow. Fredbear quietly runs the Reconciliation Patch.',
-        'NULL-BEAR’s static dissolves into calm cyan harmony. The forgotten prototypes aren’t deleted anymore — they become part of the living world beneath Fazbear Hills.',
-        'Under bright blue skies, all 24 animatronics gather around the restored Clocktower. Animatronica is whole at last.'
+        'As the Chronarch falls, your decrypted memories swirl into the restored timeline like golden fireflies.',
+        'Fredbear restores the shattered archive while Freddy protects the last memory anchors.',
+        'The Chronarch’s fractured clock dissolves into calm cyan harmony. The forgotten prototypes aren’t deleted anymore — they become part of the living world beneath Fazbear Hills.',
+        'Under bright blue skies, the animatronics gather around the restored Clocktower. Animatronica is whole at last.'
       ]
     },
     normal: {
@@ -769,8 +769,8 @@
       color: '#5be0ff',
       paragraphs: [
         'With a final burst of light, NULL-BEAR shatters into harmless pixels and vanishes back into the void.',
-        'The Five Core Clocks lock back into rhythm. Fazbear Hills turns warm and bright again, and the party celebrates their victory.',
-        'Yet late at night, Fredbear hears a faint hum beneath the grass... Reading 3+ Memory Logs would have revealed another way to save the archive.'
+        'The Eight Core Clocks lock back into rhythm. Fazbear Hills turns warm and bright again, and the party celebrates their victory.',
+        'Yet late at night, Fredbear hears a faint hum beneath the grass... Decoding 16 Memory Logs would have revealed the Chronarch and another way to save the archive.'
       ]
     },
     secret: {

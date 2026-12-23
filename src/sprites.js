@@ -4,7 +4,7 @@
 
   // Preload all 51 transparent PNG sprites from assets/sprites/ + 12 painted biome backdrops
   const SPRITE_IDS = [
-    'freddy', 'bonnie', 'chica', 'foxy',
+    'god', 'freddy', 'bonnie', 'chica', 'foxy',
     'toy_freddy', 'toy_bonnie', 'toy_chica', 'mangle',
     'withered_bonnie', 'withered_foxy', 'puppet', 'balloon_boy',
     'springtrap', 'golden_freddy', 'phantom_freddy', 'phantom_mangle',
@@ -36,7 +36,8 @@
   BG_IDS.forEach(id => {
     const img = new Image();
     img.onload = () => { BG_READY[id] = true; };
-    img.src = `assets/bg/${id}.jpg`;
+    img.onerror = () => { img.onerror = null; img.src = `assets/bg/${id}.jpg`; };
+    img.src = `assets/battle-backgrounds/${id}.jpg`;
     BG_CACHE[id] = img;
   });
 
@@ -47,17 +48,22 @@
   ];
   const PROP_CACHE = {};
   const PROP_READY = {};
+  let propRevision = 0;
 
   PROP_IDS.forEach(id => {
     const img = new Image();
-    img.onload = () => { PROP_READY[id] = true; };
-    img.src = `assets/tiles/${id}.png`;
+    img.onload = () => { PROP_READY[id] = true; propRevision++; };
+    img.onerror = () => { img.onerror = null; img.src = `assets/tiles/${id}.png`; };
+    img.src = `assets/scenery/${id}.png`;
     PROP_CACHE[id] = img;
   });
 
   function drawProp(ctx, id, x, y, w, h) {
     if (PROP_READY[id] && PROP_CACHE[id].complete && PROP_CACHE[id].naturalWidth > 0) {
-      ctx.drawImage(PROP_CACHE[id], x - w / 2, y - h / 2, w, h);
+      const img = PROP_CACHE[id];
+      const scale = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+      const dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
+      ctx.drawImage(img, x - dw / 2, y - dh / 2, dw, dh);
       return true;
     }
     return false;
@@ -75,16 +81,24 @@
   const IMG_CACHE = {};
   const READY = {};
 
-  SPRITE_IDS.forEach(id => {
+  const ENEMY_IDS = new Set(Object.keys(window.FW2.Data.ENEMIES));
+  const ALL_SPRITE_IDS = new Set([...SPRITE_IDS, ...ENEMY_IDS]);
+  ALL_SPRITE_IDS.forEach(id => {
     const img = new Image();
     img.onload = () => { READY[id] = true; };
-    img.onerror = () => { READY[id] = false; };
-    img.src = `assets/sprites/${id}.png`;
+    const fallback = `assets/sprites/${ALIAS[id] || id}.png`;
+    img.onerror = () => {
+      if (ENEMY_IDS.has(id) && img._assetPath !== fallback) {
+        img._assetPath = fallback; img.src = fallback;
+      } else READY[id] = false;
+    };
+    img._assetPath = ENEMY_IDS.has(id) ? `assets/enemies/${id}.png` : fallback;
+    img.src = img._assetPath;
     IMG_CACHE[id] = img;
   });
 
   function resolveId(id) {
-    return ALIAS[id] || id;
+    return IMG_CACHE[id] ? id : (ALIAS[id] || id);
   }
 
   function hasArt(id) {
@@ -125,8 +139,59 @@
     return sk.filter || '';
   }
 
+  // Generated material art is composited with the supplied hero sprite, then
+  // cached. This gives every hero a distinct textured variant without 450 downloads.
+  const MATERIALS = {};
+  const skinCache = new Map(), MAX_SKIN_CACHE = 72;
+  Object.keys(window.FW2.Data.SKINS || {}).forEach(id => {
+    const img = new Image(); img.src = `assets/skin-materials/${id}.jpg`; MATERIALS[id] = img;
+  });
+  function ready(img) { return !!(img && img.complete && img.naturalWidth > 0); }
+  function getSkinSprite(id, skinId) {
+    const base = IMG_CACHE[resolveId(id)], material = MATERIALS[skinId];
+    const skin = window.FW2.Data.SKINS[skinId];
+    if (!skin || !ready(base) || !ready(material)) return null;
+    const key = id+'__'+skinId;
+    if (skinCache.has(key)) {
+      const item = skinCache.get(key); skinCache.delete(key); skinCache.set(key,item); return item;
+    }
+    const canvas = document.createElement('canvas'); canvas.width=canvas.height=192;
+    const c=canvas.getContext('2d'), size=192;
+    c.filter=skin.filter||'none';c.drawImage(base,0,0,size,size);c.filter='none';
+    c.globalCompositeOperation='source-atop';
+    c.globalAlpha=skin.rarity==='legendary'?0.70:skin.rarity==='epic'?0.64:0.56;
+    c.drawImage(material,0,0,size,size);
+    // Recover facial details and original shading above the new material.
+    c.globalCompositeOperation='multiply';c.globalAlpha=0.32;c.filter='grayscale(1) contrast(0.85) brightness(1.25)';
+    c.drawImage(base,0,0,size,size);
+    c.globalCompositeOperation='destination-in';c.globalAlpha=1;c.filter='none';
+    c.drawImage(base,0,0,size,size);
+    c.globalCompositeOperation='source-over';
+    skinCache.set(key,canvas);
+    if(skinCache.size>MAX_SKIN_CACHE)skinCache.delete(skinCache.keys().next().value);
+    return canvas;
+  }
+  function createSkinPreview(id, skinId, className='', label='') {
+    const c=document.createElement('canvas');c.width=c.height=192;c.className=className;
+    c.setAttribute('role','img');c.setAttribute('aria-label',label||id);
+    const base=IMG_CACHE[resolveId(id)],texture=MATERIALS[skinId];
+    const render=()=>{
+      const ctx=c.getContext('2d');ctx.clearRect(0,0,192,192);
+      const skin=getSkinSprite(id,skinId);
+      if(skin)ctx.drawImage(skin,0,0,192,192);
+      else if(ready(base)){
+        ctx.filter=window.FW2.Data.SKINS[skinId]?.filter||'none';
+        ctx.drawImage(base,0,0,192,192);ctx.filter='none';
+      }
+    };
+    render();
+    if(!ready(base))base?.addEventListener?.('load',render,{once:true});
+    if(!ready(texture))texture?.addEventListener?.('load',render,{once:true});
+    return c;
+  }
+
   function drawAiSprite(ctx, id, x, y, drawSize, opts = {}) {
-    const img = IMG_CACHE[resolveId(id)];
+    const baseImg = IMG_CACHE[resolveId(id)];
     const t = opts.time || 0;
     const facing = opts.facing || 1;
     const bounce = Math.sin(t * 5.2);
@@ -135,7 +200,9 @@
     const squashY = 1 - bounce * 0.032;
     const flash = opts.flash || 0;
     const skin = !opts.boss ? getSkinInfo(id) : null;
-    const skinFilter = !opts.boss ? getSkinCssFilter(id, t) : '';
+    const textured = skin ? getSkinSprite(id, skin.id) : null;
+    const img = textured || baseImg;
+    const skinFilter = textured ? (skin.animatedHue ? `hue-rotate(${Math.round(t*120)%360}deg)` : '') : (!opts.boss ? getSkinCssFilter(id, t) : '');
 
     ctx.save();
     ctx.translate(x, y);
@@ -335,9 +402,11 @@
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (!spriteId) return;
     if (hasArt(spriteId)) {
-      const f = getSkinCssFilter(spriteId, 0);
+      const skin = getSkinInfo(spriteId);
+      const textured = skin && getSkinSprite(spriteId, skin.id);
+      const f = textured ? '' : getSkinCssFilter(spriteId, 0);
       if (f) ctx.filter = f;
-      ctx.drawImage(IMG_CACHE[spriteId], 2, 2, canvas.width - 4, canvas.height - 4);
+      ctx.drawImage(textured || IMG_CACHE[resolveId(spriteId)], 2, 2, canvas.width - 4, canvas.height - 4);
       ctx.filter = 'none';
     } else if (window.FW2.Data.ENEMIES[spriteId]) {
       drawEnemy(ctx, window.FW2.Data.ENEMIES[spriteId], canvas.width / 2, canvas.height / 2 + 6, 46, { time: 0.4 });
@@ -348,7 +417,7 @@
 
   function getSpriteUrl(id) {
     const rid = resolveId(id);
-    return hasArt(rid) ? `assets/sprites/${rid}.png` : null;
+    return hasArt(rid) ? IMG_CACHE[rid]._assetPath : null;
   }
 
   window.FW2.Sprites = {
@@ -359,9 +428,14 @@
     drawShadow,
     drawBackdrop,
     drawProp,
+    getPropRevision: () => propRevision,
     hasArt,
     getSpriteUrl,
     getSkinInfo,
-    getSkinCssFilter
+    getSkinCssFilter,
+    getSkinSprite,
+    getSkinMaterial: id => ready(MATERIALS[id]) ? MATERIALS[id] : null,
+    createSkinPreview
   };
 })();
+

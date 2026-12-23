@@ -265,7 +265,8 @@
 
     <section class="wiki-save-panel" aria-label="Save Progress Tracker">
       <div class="wiki-save-controls">
-        <label for="wiki-save-select">Save Slot:</label>
+        <label for="wiki-save-select">Progress Source:</label>
+        <a class="btn btn-small btn-secondary" href="completion.html">Lifetime Collection</a>
         <select id="wiki-save-select" class="wiki-select"></select>
         <label for="wiki-status-filter">Show:</label>
         <select id="wiki-status-filter" class="wiki-select">
@@ -302,9 +303,10 @@
     <div id="wiki-root"></div>
   </main>
 
-  <script src="src/data.js"></script>
+  <script src="src/data.js"></script><script src="src/progression.js?v=1"></script><script src="src/store.js?v=1"></script>
   <script src="src/maps.js"></script>
   <script src="src/endings.js"></script>
+  <script src="src/completion.js"></script>
   <script>
     (function () {
       const D = window.FW2.Data;
@@ -513,7 +515,8 @@
           const card = el('div', 'wiki-card');
           const head = el('div', 'wiki-sprite-head');
           const img = document.createElement('img');
-          img.src = `assets/sprites/${spriteAlias[en.id] || en.id}.png`;
+          img.src = `assets/enemies/${en.id}.png`;
+          img.onerror = () => { img.onerror = null; img.src = `assets/sprites/${spriteAlias[en.id] || en.id}.png`; };
           img.alt = en.name;
           img.loading = 'lazy';
           const meta = el('div', '');
@@ -607,9 +610,9 @@
         infoCard.style.borderLeft = '4px solid #ffd45c';
         infoCard.append(
           el('div', 'info-card-head', 'How Skin Gacha Works'),
-          el('div', 'info-meta', `What it does: Roll inside Party → Skin Gacha! Unlocks cosmetic sprite skins (custom filter + glow aura) visible in overworld, battle, portraits, and roster.`),
+          el('div', 'info-meta', `What it does: Open Summon (G)! Unlocks cosmetic sprite skins (custom filter + glow aura) visible in overworld, battle, portraits, and roster.`),
           el('div', 'info-meta', `Costs: 1× Pull = ${GC.singleCost} T · 10× Pull = ${GC.tenCost} T (10% discount). Pity: Guaranteed Epic+ every ${GC.pityMax} pulls.`),
-          el('div', 'info-meta', `Rates: Common 55% (+15T dupe) · Rare 28% (+35T dupe) · Epic 13% (+80T dupe) · Legendary 4% (+200T dupe).`)
+          el('div', 'info-meta', `Rates: Common 55% (+15T dupe) · Rare 28% (+35T dupe) · Epic 13% (+1 Prism Shard dupe) · Legendary 4% (+5 Prism Shards dupe). God: 0.1% per pull, or redeem for 250 shards.`)
         );
         g.appendChild(infoCard);
         Object.values(SKINS).forEach(sk => {
@@ -622,7 +625,7 @@
           hd.append(sw, document.createTextNode(sk.name));
           card.append(
             hd,
-            el('span', 'badge', `${rar.label.toUpperCase()} · ${Math.round((rar.chance || 0) * 100)}% · Dupe +${rar.refund}T`),
+            el('span', 'badge', `${rar.label.toUpperCase()} · ${Math.round((rar.chance || 0) * 100)}% · Dupe +${sk.rarity==='epic'?'1 shard':sk.rarity==='legendary'?'5 shards':rar.refund+'T'}`),
             el('div', 'info-meta', `What it does: ${sk.desc}${sk.animatedHue ? ' (Animated hue-shift!)' : ''}`)
           );
           tagCard(card, 'skin', sk.id);
@@ -710,15 +713,15 @@
           { t: 'Glitch Tree Secret Shortcuts', d: 'Interact with flickering Glitch Trees in Fazbear Hills (→ Sub-Tunnel Alpha), Choppy’s Woods (→ Red Lake), and Dusting Fields (→ Pinwheel Circus).' },
           { t: 'Seasonal Events (Both Active!)', d: 'Toggle Event: Both / Halloween / Xmas / Off inside Menu (Esc). Both Pumpkin Patch and Santa’s Toyland connect directly north from Fazbear Hills!' },
           { t: 'Mini-Games', d: 'DeeDee’s Fishing Pier (Lilygear Lake — catch the Red Pearl for Sub-Level 4!) and Cupcake Dash Arcade (Pinwheel Funhouse cabinet or Menu button).' },
-          { t: '5s Parody Ads & Fake Store', d: '100% fake joke commercials appear after every 2nd normal battle win (unskippable for 5 seconds). Claim the free fake "$999.99 Remove Ads" bundle in the Store button to turn them off!' },
-          { t: 'Developer Cheat Menu', d: 'Press F9 or open Menu → Cheat Menu and enter password: PASSWORD (all caps). Unlocks instant tokens, SP, all 30 heroes, all 8 Clocks/Logs, Lv 30 party, ad toggle, and 20-zone instant warp!' },
+          { t: '5s Parody Ads & Store', d: '100% fake joke commercials appear after every 2nd normal battle win (unskippable for 5 seconds). Claim the free simulated $2.99 Remove Ads bundle in the Store button to turn them off!' },
+          { t: 'Developer Cheat Menu', d: 'Press F9 or open Menu → Cheat Menu and enter password: PASSWORD (all caps). Unlocks instant tokens, SP, all standard heroes, all clocks/logs, Lv 30 party, ad toggle, and 20-zone instant warp!' },
           { t: 'Hardcore & Nuzlocke Modes', d: 'Title Screen Mode cycles Normal → Hard ★ → Hardcore 💀 (save deleted on wipe!) → Nuzlocke ☠ (KO’d heroes permanently die!) → HC+Nuzlocke 💀☠.' },
           { t: 'Sprint Button', d: 'Hold Shift OR click the HUD Sprint button to run nearly twice as fast (5.4 → 9.4 tiles/sec) across all 20 regions!' },
           { t: 'Find: Heroes Chip', d: 'Chest in Dusting Fields (17,2) or Lolbit Shop (140T). Raises Challenger duel odds from 20% → 65% on BOTH patrols & random encounters, plus +10% party SPD!' },
           { t: 'Gredex Storefront', d: 'Accessible from HUD Store → Gredex Checkout ↗ (gredex.html). Simulated game storefront checkout (no real payments).' },
           { t: 'Old Man Ramble (200-Line NPC)', d: 'Located in Fazbear Hills (8,9) right below the main path by the pond. Locks you in an unskippable 200-line monologue (Escape & HUD blocked). Survive all 200 lines for +500 Faz Tokens & +1 Skill Point!', flagId: 'ramble_200' },
           { t: 'New Music & Airhorn Flashbang', d: 'Uses sounds/gameplay music.m4a for overworld/battles, sounds/boss music.m4a for bosses, and blasts sounds/very loud airhorn.m4a whenever "A NEW CHALLENGER HAS ARRIVED!" flashbangs your screen!' },
-          { t: 'Character Skin Gacha', d: 'Open Party (P) → Skin Gacha to roll 1× (50T) or 10× (450T) for 15 visual skins across all 30 animatronics. Equipped skins change sprite filters & glow auras everywhere in the game!' }
+          { t: 'Character Skin Gacha', d: 'Open Summon (G) to roll 1× (50T) or 10× (450T) for 15 visual skins across all 31 animatronics. Equipped skins use generated surface materials, color effects and glow auras throughout the game!' }
         ];
         notes.forEach(n => {
           const card = el('div', 'wiki-card');
@@ -746,6 +749,7 @@
       };
 
       function readSave(slot) {
+        if (slot === 'lifetime') return {state: window.FW2.Completion.snapshot()};
         try {
           const raw = localStorage.getItem(SAVE_PREFIX + slot);
           if (!raw) return null;
@@ -764,19 +768,22 @@
         noneOpt.value = '';
         noneOpt.textContent = 'None (Catalog View)';
         saveSelect.appendChild(noneOpt);
-        let firstNonEmpty = '';
+        const lifeOpt = document.createElement('option');
+        lifeOpt.value = 'lifetime'; lifeOpt.textContent = 'Lifetime (all recorded runs)';
+        saveSelect.appendChild(lifeOpt);
+        let firstNonEmpty = 'lifetime';
         for (let s = 1; s <= 3; s++) {
           const data = readSave(s);
           const opt = document.createElement('option');
           opt.value = String(s);
           if (data && data.state) {
-            if (!firstNonEmpty) firstNonEmpty = String(s);
+            // Lifetime is the default; individual slots remain selectable.
             const st = data.state;
             const zName = (maps[st.currentMap] && maps[st.currentMap].name) || st.currentMap || 'Fazbear Hills';
             const mode = MODE_LABELS[st.difficulty] || 'Normal';
             const clocks = (st.clocks || []).length;
             const savedAt = data.savedAt ? ` · ${data.savedAt}` : '';
-            opt.textContent = `Slot ${s} — ${zName} (${mode}, ${clocks}/8 Clocks${savedAt})`;
+            opt.textContent = `Slot ${s} — ${zName} (${mode}, ${clocks}/${Object.keys(D.CLOCK_INFO).length} Clocks${savedAt})`;
           } else {
             opt.textContent = `Slot ${s} — (Empty)`;
           }
@@ -923,7 +930,7 @@
             const ownedSkins = st.ownedSkins || [];
             const cnt = ownedSkins.filter(k => k.endsWith('__' + id)).length;
             isDone = cnt > 0;
-            label = isDone ? `✓ OWNED (${cnt}/30 heroes)` : '○ NOT PULLED';
+            label = isDone ? `✓ OWNED (${cnt}/${Object.keys(D.CHARACTERS).length} heroes)` : '○ NOT PULLED';
           }
 
           bump(cat, isDone);
@@ -943,8 +950,12 @@
         const zName = (maps[st.currentMap] && maps[st.currentMap].name) || st.currentMap;
         const modeLabel = MODE_LABELS[st.difficulty] || 'Normal';
         saveMetaEl.textContent = `Slot ${slot} · ${modeLabel} · ${zName} · ${st.tokens || 0} T · ${st.battlesWon || 0} Wins · ${st.skillPoints || 0} SP${dead.length ? ` · ☠ ${dead.length} Dead` : ''} · Overall ${doneAll}/${totalAll} (${pct}%)`;
+        if (slot === 'lifetime') {
+          const lifetime = window.FW2.Completion.summary(st);
+          saveMetaEl.textContent = `Lifetime · ${lifetime.done}/${lifetime.total} unique objectives (${lifetime.percent.toFixed(1)}%) · ${window.FW2.Completion.runs().length} recorded runs`;
+          overallFill.style.width = `${lifetime.percent}%`;
+        } else overallFill.style.width = `${pct}%`;
         overallWrap.hidden = false;
-        overallFill.style.width = `${pct}%`;
 
         // Update section header badges with live X / Y counts
         const setSec = (secId, txt) => {
@@ -971,7 +982,7 @@
           ['Bytes', dones.byte || 0, totals.byte || 0],
           ['Items', dones.item || 0, totals.item || 0],
           ['Skills', dones.skill || 0, totals.skill || 0],
-          ['Skins', dones.skin || 0, totals.skin || 0],
+          ['Skins', (st.ownedSkins || []).length, Object.keys(D.CHARACTERS).length * Object.keys(D.SKINS).length],
           ['Clocks', dones.clock || 0, totals.clock || 0],
           ['Logs', dones.log || 0, totals.log || 0],
           ['Quests', dones.quest || 0, totals.quest || 0],
@@ -997,7 +1008,7 @@
         applySaveProgress();
       });
       window.addEventListener('storage', (e) => {
-        if (e.key && e.key.startsWith(SAVE_PREFIX)) {
+        if (e.key && (e.key.startsWith(SAVE_PREFIX) || e.key === window.FW2.Completion.KEY)) {
           populateSaveDropdown(saveSelect.value);
           applySaveProgress();
         }
@@ -1009,3 +1020,4 @@
   </script>
 </body>
 </html>
+

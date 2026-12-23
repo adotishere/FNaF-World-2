@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lifetime Completion | Shattered Flipside</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    html,body { height:auto; min-height:100%; overflow:auto; background:#0c1123; color:#eef3ff; }
+    body { margin:0; font:15px "Segoe UI",sans-serif; }
+    .archive { width:min(1180px,100%); margin:auto; padding:28px 20px 60px; box-sizing:border-box; }
+    .archive-top { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .archive-top h1 { font-size:clamp(1.55rem,4vw,2.5rem); margin:0 auto 0 0; color:#fff0c3; }
+    .archive-note { color:#b6c2e2; margin:10px 0 22px; line-height:1.5; }
+    .archive-panel { background:#151e37; border:1px solid #334363; border-radius:15px; padding:18px; margin:16px 0; }
+    .archive-overall { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+    .archive-overall strong { font-size:2.1rem; color:#ffd45c; }
+    .archive-overall p { color:#b6c2e2; margin:4px 0; }
+    progress { width:100%; height:8px; border:0; border-radius:10px; overflow:hidden; accent-color:#5be0ff; background:#28344e; }
+    progress::-webkit-progress-bar { background:#28344e; }
+    progress::-webkit-progress-value { background:linear-gradient(90deg,#5be0ff,#66e7a3); border-radius:10px; }
+    .archive-selectors { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    .archive-selectors label { display:grid; gap:5px; color:#b6c2e2; font-size:0.82rem; }
+    .archive-selectors select,.archive-selectors input { color:#eef3ff; border:1px solid #405271; background:#10192d; border-radius:8px; padding:9px 11px; font:inherit; }
+    .archive-categories { display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:10px; margin-top:16px; }
+    .archive-category { text-align:left; display:grid; gap:7px; padding:12px; border-radius:10px; border:1px solid #344769; color:#dce8ff; background:#1d2946; cursor:pointer; }
+    .archive-category[aria-pressed="true"] { border-color:#5be0ff; background:#24405a; }
+    .archive-category small { color:#9cabc7; }
+    .archive-category strong { font-size:1.04rem; }
+    .archive-entries { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:8px; }
+    .archive-entry { padding:10px 12px; border:1px solid #384664; border-radius:8px; display:flex; align-items:center; gap:10px; background:#111a31; line-height:1.35; }
+    .archive-entry.done { border-color:#3e7d69; }
+    .archive-entry .indicator { flex:0 0 20px; font-weight:bold; color:#8493ac; }
+    .archive-entry.done .indicator { color:#67f2aa; }
+    .archive-entry img { width:38px;height:38px;object-fit:contain; }
+    .archive-entry span:last-child { flex:1; }
+    .archive-runlist { display:grid; gap:8px; }
+    .archive-run { display:flex; justify-content:space-between; padding:10px; background:#1b2843; border-radius:8px; flex-wrap:wrap; gap:8px; }
+    .archive-run small { color:#b6c2e2; }
+    .archive-progress-caption { margin:10px 0 12px; color:#b6c2e2; }
+    @media(max-width:600px){.archive{padding:16px 12px 40px;}.archive-panel{padding:12px;}.archive-categories{grid-template-columns:repeat(2,minmax(0,1fr));}}
+  </style>
+</head>
+<body>
+<main class="archive">
+  <header class="archive-top"><h1>Lifetime Completion</h1><a class="btn btn-secondary" href="wiki.html">Wiki</a><a class="btn btn-primary" href="index.html">Play</a></header>
+  <p class="archive-note">Your permanent collection record across save slots and recorded runs. Progress survives a new game or a wipe; it does not unlock items in a new run.</p>
+  <section class="archive-panel">
+    <div class="archive-selectors"><label>Progress source<select id="archive-source"><option value="lifetime">All recorded runs</option></select></label><button id="archive-refresh" class="btn btn-small btn-secondary">Refresh</button></div>
+    <div class="archive-overall"><div><strong id="archive-percent">0%</strong><p id="archive-count">0 collected</p></div><p id="archive-run-count"></p></div>
+    <progress id="archive-total" value="0" max="1" aria-label="Overall completion"></progress>
+    <div id="archive-categories" class="archive-categories"></div>
+  </section>
+  <section class="archive-panel">
+    <div class="archive-overall"><h2 id="archive-category-title">Collection</h2><div class="archive-selectors"><label>Filter<select id="archive-filter"><option value="all">All</option><option value="missing">Missing only</option><option value="done">Completed only</option></select></label><label>Search<input id="archive-search" placeholder="Search collection"></label></div></div>
+    <p id="archive-results" class="archive-progress-caption"></p><div id="archive-entries" class="archive-entries"></div>
+  </section>
+  <section class="archive-panel"><h2>Run history</h2><div id="archive-runs" class="archive-runlist"></div><p class="archive-note">Existing save slots are imported automatically. Runs deleted before lifetime tracking was installed cannot be recovered.</p></section>
+</main>
+<script src="src/data.js"></script><script src="src/progression.js?v=1"></script><script src="src/store.js?v=1"></script><script src="src/maps.js"></script><script src="src/endings.js"></script><script src="src/completion.js"></script>
+<script src="src/completion-page.js"></script>
+</body>
+</html>

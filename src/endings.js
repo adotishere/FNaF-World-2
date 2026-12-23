@@ -4,8 +4,8 @@
 
   const ENDINGS_50 = [
     // --- Core Finale (3) ---
-    { id: 'true', num: 1, cat: 'Story', color: '#5cf29b', title: 'TRUE ENDING — "Patch Applied"', how: 'Defeat NULL-BEAR with 3+ Memory Logs decrypted.', text: 'Memory Logs wrap NULL-BEAR in warm light as Fredbear reconciles the Flipside instead of deleting it.' },
-    { id: 'normal', num: 2, cat: 'Story', color: '#5be0ff', title: 'NORMAL ENDING — "Hard Reset"', how: 'Defeat NULL-BEAR with fewer than 3 Memory Logs.', text: 'NULL-BEAR shatters into pixels, resetting Animatronica cleanly with faint static lingering under the grass.' },
+    { id: 'true', num: 1, cat: 'Story', color: '#5cf29b', title: 'TRUE ENDING — "Patch Applied"', how: 'Decode at least 16 Memory Logs and defeat the Chronarch.', text: 'The Chronarch releases the restored archive. Fredbear reconciles the timelines instead of erasing them.' },
+    { id: 'normal', num: 2, cat: 'Story', color: '#5be0ff', title: 'NORMAL ENDING — "Hard Reset"', how: 'Defeat NULL-BEAR before decoding 16 Memory Logs.', text: 'NULL-BEAR shatters into pixels, resetting Animatronica cleanly with faint static lingering under the grass.' },
     { id: 'secret', num: 3, cat: 'Secret', color: '#ff5b6e', title: 'SECRET ENDING — "Sub-Level 4 (O.M.C.)"', how: 'Catch the Red Pearl, enter Sub-Level 4, and defeat Redbear-0.', text: 'Old Man Consequences nods by the red lake. Sometimes the kindest ending is simply to rest.' },
 
     // --- Challenge & Hard Mode (7) ---
@@ -47,8 +47,8 @@
     // --- Exploration, Mini-Game & Bosses (10) ---
     { id: 'explorer_10', num: 34, cat: 'World', color: '#5cf29b', title: 'Pathfinder', how: 'Discover 10+ regions.', text: 'You mapped half of Animatronica with your own footprints.' },
     { id: 'world_traveler_20', num: 35, cat: 'World', color: '#ffd45c', title: 'Atlas of Animatronica', how: 'Discover all 20 regions!', text: 'From sunny meadows to red lakes and sub-tunnels, nothing remained hidden.' },
-    { id: 'clockmaker_8', num: 36, cat: 'World', color: '#ffd45c', title: 'Grand Clockmaker', how: 'Recover all 8 Core Clocks.', text: 'Every single golden orb around the Fazbear Hills Clocktower shines in sync.' },
-    { id: 'archivist_8', num: 37, cat: 'World', color: '#5be0ff', title: 'Full Archive Decoded', how: 'Decrypt all 8 Memory Logs.', text: 'Not one forgotten prototype was left unread.' },
+    { id: 'clockmaker_8', num: 36, cat: 'World', color: '#ffd45c', title: 'Grand Clockmaker', how: 'Recover every clock.', text: 'Every single golden orb around the Fazbear Hills Clocktower shines in sync.' },
+    { id: 'archivist_8', num: 37, cat: 'World', color: '#5be0ff', title: 'Full Archive Decoded', how: 'Decrypt every Memory Log.', text: 'Not one forgotten prototype was left unread.' },
     { id: 'angler_supreme', num: 38, cat: 'Mini-Game', color: '#5be0ff', title: 'Angler Supreme', how: 'Catch 5+ treasures at DeeDee’s Fishing Pier.', text: 'DeeDee officially names the pier after your party!' },
     { id: 'red_pearl_finder', num: 39, cat: 'Mini-Game', color: '#ff5b6e', title: 'Crimson Catch', how: 'Fish up the Red Pearl at Lilygear Lake.', text: 'The deep red current whispered its greatest secret to your bobber.' },
     { id: 'cupcake_legend', num: 40, cat: 'Mini-Game', color: '#ff6fb5', title: 'Cupcake Dash Ace', how: 'Score 15+ in Cupcake Dash Arcade.', text: 'High scores flicker across every cabinet in Pinwheel Funhouse.' },
@@ -63,7 +63,7 @@
     { id: 'skill_master', num: 47, cat: 'Skills', color: '#ffd45c', title: 'Tree of Power', how: 'Unlock all 12 Skill Tree nodes!', text: 'Striker, Guardian, and Flipside branches blaze in complete harmony.' },
     { id: 'quest_master', num: 48, cat: 'Quests', color: '#5cf29b', title: 'Errand Hero', how: 'Claim all 6 Side Quests.', text: 'Every NPC in Animatronica owes you a slice of pizza.' },
     { id: 'dev_backdoor', num: 49, cat: 'Meta', color: '#b87cff', title: 'Developer Backdoor', how: 'Unlock the Cheat Menu with the password.', text: 'We saw you typing PASSWORD. Testing tools unlocked — have a blast!' },
-    { id: 'true_100', num: 50, cat: 'Ultimate', color: '#ffd45c', title: 'TRUE 100% — "Creator’s Encore"', how: 'Recover all 8 Clocks, 8 Logs, 20 Zones, and 30 Heroes!', text: 'You did literally everything in FNaF World 2: Shattered Flipside. Animatronica salutes you, legend!' }
+    { id: 'true_100', num: 50, cat: 'Ultimate', color: '#ffd45c', title: 'TRUE 100% — "Creator’s Encore"', how: 'Recover every clock, log, zone and hero!', text: 'You did literally everything in FNaF World 2: Shattered Flipside. Animatronica salutes you, legend!' }
   ];
 
   const DIFF_VARIANTS = {
@@ -149,8 +149,8 @@
 
     if (maps.length >= 10) add('explorer_10');
     if (maps.length >= 20) add('world_traveler_20');
-    if (clocks.length >= 8) add('clockmaker_8');
-    if (logs.length >= 8) add('archivist_8');
+    if (clocks.length >= Object.keys(window.FW2.Data.CLOCK_INFO).length) add('clockmaker_8');
+    if (logs.length >= Object.keys(window.FW2.Data.MEMORY_LOGS).length) add('archivist_8');
     if ((state.fishCount || 0) >= 5) add('angler_supreme');
     if ((state.inventory && state.inventory.red_pearl) > 0) add('red_pearl_finder');
     if (maps.includes('redlake') && maps.includes('sublevel4')) add('red_lake_echo');
@@ -162,7 +162,7 @@
     if (skills.length >= 12) add('skill_master');
     if ((state.claimedQuests || []).length >= 6) add('quest_master');
     if (state.usedCheat) add('dev_backdoor');
-    if (clocks.length >= 8 && logs.length >= 8 && maps.length >= 20 && u.length >= 30) add('true_100');
+    if (clocks.length >= Object.keys(window.FW2.Data.CLOCK_INFO).length && logs.length >= Object.keys(window.FW2.Data.MEMORY_LOGS).length && maps.length >= 20 && u.length >= Object.keys(window.FW2.Data.CHARACTERS).length) add('true_100');
 
     return newly;
   }

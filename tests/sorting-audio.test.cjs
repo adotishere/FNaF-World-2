@@ -1,0 +1,18 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const nodes=new Map(),sounds=[],timers=new Map();let tid=0;const el=()=>({textContent:'',hidden:false,innerHTML:'',appendChild(){},classList:{remove(){},toggle(){}}});
+const c=vm.createContext({window:{},document:{getElementById:id=>{if(!nodes.has(id))nodes.set(id,el());return nodes.get(id);},body:el()},console,setInterval:fn=>{timers.set(++tid,fn);return tid;},clearInterval:id=>timers.delete(id)});
+for(const f of ['data','progression','audio','ui'])vm.runInContext(fs.readFileSync('src/'+f+'.js','utf8'),c,{filename:f});
+const W=c.window.FW2,P=W.Progression,A=W.Audio,U=W.UI;
+const s={tokens:10000,gearBag:{},materials:{}};
+for(const [i,g] of Object.values(P.gear).entries())if(i%5===0)s.gearBag[g.id]=i+1;
+for(const [i,m] of Object.values(P.materials).entries())s.materials[m.id]=i+1;
+let rows=P.sortedGear(s,{sort:'atk'});assert.ok(rows.every((r,i)=>!i||rows[i-1].stats.atk>=r.stats.atk));
+rows=P.sortedGear(s,{sort:'cheap'});assert.ok(rows.every((r,i)=>!i||rows[i-1].cost<=r.cost));
+rows=P.sortedGear(s,{availability:'owned',slot:'Weapon',sort:'quantity'});assert.ok(rows.length>0);assert.ok(rows.every((r,i)=>r.slot==='Weapon'&&s.gearBag[r.id]&&(!i||s.gearBag[rows[i-1].id]>=s.gearBag[r.id])));
+rows=P.sortedGear(s,{rarity:'legendary',sort:'maxHp'});assert.ok(rows.every((r,i)=>r.rarity==='legendary'&&(!i||rows[i-1].stats.maxHp>=r.stats.maxHp)));
+rows=P.sortedGear(s,{availability:'ready',search:'rat'});assert.ok(rows.every(r=>P.canForge(s,r)&&r.name.toLowerCase().includes('rat')));
+let mats=P.sortedMaterials(s,{rarity:'rare',sort:'quantity'});assert.ok(mats.length&&mats.every((m,i)=>m.rare&&(!i||s.materials[mats[i-1].id]>=s.materials[m.id])));
+mats=P.sortedMaterials(s,{rarity:'common',sort:'quantityAsc'});assert.ok(mats.every((m,i)=>!m.rare&&(!i||s.materials[mats[i-1].id]<=s.materials[m.id])));
+A.ctx={state:'running'};A.tone=(...args)=>sounds.push(args);A.sfx('ui-click');assert.equal(sounds.length,2);A.talk('freddy','hello',0);const freddy=sounds[2][0];A.talk('bonnie','hello',0);assert.notEqual(sounds[4][0],freddy);let n=sounds.length;A.talk('freddy','   ! ',1);assert.equal(sounds.length,n);A.muted=true;A.sfx('ui-click');A.talk('freddy','hello',1);assert.equal(sounds.length,n);A.muted=false;
+W.Sprites={drawPortrait(){}};W.Game={mode:'overworld'};U.dialogueQueue=[{speaker:'Freddy',sprite:'freddy',text:'This is a test of the dialogue sound system.'}];U.dialogueIndex=0;U.showDialogueLine();const id=U.typeTimer;for(let i=0;i<8;i++)timers.get(id)?.();assert.ok(sounds.length>n);U.advanceDialogue();assert.ok(!timers.has(id));assert.equal(U.typeTimer,null);assert.equal(c.document.getElementById('dialogue-text').textContent,U.fullLine);
+console.log('Equipment and material sorting/filtering, click audio, speaker-dependent chirps, mute, and dialogue skip cleanup passed.');

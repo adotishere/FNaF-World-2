@@ -1,5 +1,52 @@
 # FNaF World 2: Shattered Flipside
 
+## Original scenery overhaul
+
+The game now uses twenty newly generated, transparent 3D-style props in
+`assets/scenery/`. Existing character sprites and battle backgrounds remain unchanged.
+The previous scenery in `assets/tiles/` is retained as a fallback. The source
+atlas is `assets/environment-atlas.png`; run `scripts/extract-scenery.ps1` to recreate
+the individual sprite files. Decorative grass, flowers, pebbles, snow and crystal
+details are rendered deterministically in the cached terrain layer. No collision,
+map grids, save data or gameplay balance was changed.
+
+## Rust/WebAssembly edition
+
+Open **index.html** as before. The optimized Rust simulation is already compiled into
+`src/rust-engine.generated.js`, so the normal local and GitHub Pages workflows still work
+with no installer or server required. The game uses a synchronous WebAssembly instance
+and retains its original browser save format, maps, content, music, art, menus and wiki.
+
+### Build from source (Windows)
+
+With Rust (rustup), its WASM target, and Node.js installed:
+
+```powershell
+rustup target add wasm32-unknown-unknown
+powershell -ExecutionPolicy Bypass -File scripts/build-rust.ps1
+```
+
+The build runs Rust tests, compiles the dependency-free crate with release optimizations,
+embeds the WASM binary and runs deterministic parity and gameplay smoke tests.
+In DevTools, `FW2.Engine.backend` reports `rust-wasm` when the compiled engine is active.
+
+### Migration scope
+
+- Rust: world movement and collision, patrol movement, proximity checks, XP/level growth,
+  character stats, difficulty-scaled enemies, damage/crit calculations, ATB charging,
+  byte scaling, status tick calculations, boss phase scaling, skin rarity/pity and arcade timing.
+- Browser JavaScript: UI, content definitions, interactions/story, inventory and save orchestration,
+  battle action dispatch and visual/audio effects, canvas drawing, ads and remaining game logic.
+- Performance: immutable terrain is cached on one offscreen canvas and invalidated on map change
+  or when prop art loads; only animated water is redrawn over the cached terrain. Release WASM
+  uses LTO and one codegen unit. No external runtime or WASM fetch is needed.
+- The reference JS implementation is a fallback if WASM is unavailable. This is a hybrid
+  migration, not a completely native Rust rewrite. It does not change the original balance.
+
+Tests: `node tests/engine.test.cjs --require-rust` and `node tests/game-smoke.cjs`.
+An optional full browser smoke test is in `tests/browser-smoke.cjs` (requires Chrome).
+
+
 A massive, zero-dependency, full-page browser Party RPG inspired by the original **FNaF World** — built with plain HTML/CSS/JS (no build step required), featuring **20 interconnected regions**, **30 playable animatronics**, **50 endings × 5 difficulty modes (= 250 ending variants)**, **Halloween & Christmas updates active simultaneously**, a **visual SVG 12-node Skill Tree**, a **Character Skin Gacha (15 skins × 30 heroes = 450 collectibles)**, **real local music & boosted airhorn flashbang**, **45 spliced video ads**, a **live Save-Synced Wiki**, a **Home Hub**, a **simulated Gredex storefront**, **Hardcore & Nuzlocke modes**, a **GTA-style WASTED defeat screen**, and **Old Man Ramble** (a 200-line locked dialogue NPC).
 
 ---
@@ -20,7 +67,7 @@ A massive, zero-dependency, full-page browser Party RPG inspired by the original
 - **31 Enemies & 18 Bosses:** Including `NULL-BEAR` (Final Boss), `Redbear-0` (Secret Boss), `Jack-O-King`, and `Frost-Krampus` with Phase 2 Overdrive mechanics.
 - **8 Core Clocks & 8 Memory Logs:** Animated Clocktower in Fazbear Hills + story archives unlocking the True Ending.
 - **12-Node Visual Skill Tree:** 3 branches (**Striker** / **Guardian** / **Flipside**) × 4 tiers with SVG connector lines.
-- **Character Skin Gacha (`Party → Skin Gacha`):** **15 skins** across 4 rarities (Common / Rare / Epic / Legendary, including animated rainbow/cosmic skins) × **30 heroes** = **450 collectibles**, visible in overworld, battles, portraits, and roster thumbs!
+- **Character Skin Gacha (`Summon (G)`):** **15 skins** across 4 rarities (Common / Rare / Epic / Legendary, including animated rainbow/cosmic skins) × **30 heroes** = **450 collectibles**, visible in overworld, battles, portraits, and roster thumbs!
 - **14 Chips, 11 Upgradable Bytes (`Lv 1 → Lv 5`), & 12 Items:** Including the buffed **`Find: Heroes`** chip (`20% → 65%` Challenger duel odds + `+10%` party SPD).
 - **50 Endings × 5 Difficulty Modes = 250 Ending Variants** tracked per save slot in both game & Wiki.
 - **19 Trophies / Achievements** + **Bestiary** + **6 Auto-Tracked Side Quests** + **6-Round Coliseum Boss Rush**.
@@ -110,14 +157,14 @@ Each of the **50 endings** tracks a separate variant badge for each of the **5 d
 
 ---
 
-## Character Skin Gacha (`Party → Skin Gacha`)
+## Character Skin Gacha (`Summon (G)`)
 - **Costs:** `1×` Pull = **50 Faz Tokens** · `10×` Pull = **450 Faz Tokens** (10% discount).
 - **Pity:** Guaranteed **Epic or Legendary** every **10 pulls**.
 - **Rates & Duplicate Refunds:**
   - **Common (`55%`, `+15 T` dupe):** Sepia Retro, Mint Fresh, Bubblegum Pop, Midnight Shift
   - **Rare (`28%`, `+35 T` dupe):** Golden Chrome, Cyber Cyan, Shadow Void, Toxic Slime
-  - **Epic (`13%`, `+80 T` dupe):** Neon Synthwave, Inferno Lava, Frost Prism
-  - **Legendary (`4%`, `+200 T` dupe):** Rainbow Glitch *(animated)*, Omega Gold, Hyperflip Cosmic *(animated)*, Diamond Holo
+  - **Epic (`13%`, `+1 Prism Shard` dupe):** Neon Synthwave, Inferno Lava, Frost Prism
+  - **Legendary (`4%`, `+5 Prism Shards` dupe):** Rainbow Glitch *(animated)*, Omega Gold, Hyperflip Cosmic *(animated)*, Diamond Holo
 - **Wardrobe:** Pick any hero and equip any unlocked skin (or Default). Filters & glowing auras render everywhere — overworld, battle, portraits, and roster thumbnails — and save per slot!
 
 ---
@@ -175,3 +222,34 @@ Includes instant Faz Tokens, Skill Points, unlock all 30 heroes, all 8 Clocks & 
 ```
 
 *(Raw un-spliced `ads/` source compilations remain ignored via `.gitignore`.)*
+
+
+## AI art and lifetime completion update
+- Original AI-generated art: 31 dedicated enemy/boss sprites, 16 terrain/path/water textures, 14 painted battle backdrops, and 15 skin materials. Existing player base art and game geography remain intact.
+- Terrain is pre-rendered to a cached map layer; skin art is composited from the supplied hero sprite and a generated material using a bounded cache (72 variants). All 450 existing hero/skin combinations have textured previews.
+- The Completion page (title menu, Party > Completion, Home and Wiki) tracks 901 unique objectives across 15 categories, combining all recorded runs while preserving individual run history. Existing save slots are imported; the archive survives save overwrites and Hardcore/Nuzlocke wipes. Previously deleted saves and cleared browser data cannot be recovered.
+- Regression checks: node tests/game-smoke.cjs, node tests/scenery-smoke.cjs, node tests/completion-smoke.cjs, node tests/ad-lifecycle.test.cjs.
+
+
+## Combat, crafting, and progression expansion
+- Every player and enemy move uses animated combat VFX from a 16-texture generated atlas. R flees normal encounters; C (or Time Stop in the battle panel) uses the clock power once per fight.
+- 48 logs in total; decode 16 to replace the ordinary final boss with the Chronarch. Original boss rematches remain available if already defeated. 28 clocks (8 boss cores required for the original portal, 20 hidden timepieces). Each grants passive HP/ATK, and the Grand Clock heals the party after collecting a clock.
+- 256 equipment recipes, 8 equip slots per hero, 45 material types. Mobs drop one alloy and a 4% chance of a rare shard; bosses drop one guaranteed unique core per kill, repeat kills give no boss XP. Use Party > Backpack or Recipe Book / Forge. Each equipment piece has a forge and equip trophy.
+- God has a 0.1% independent chance per gacha pull, no standard recruitment, and 15 possible skins after unlock. Gacha remains blue for 4.4 seconds before rarity reveal; no automatic spoiler toast.
+- Eight extra consumables, including Nova Charge, Absolute Repair, Phoenix Core and Chronotonic.
+- Gredex offers four simulated permanent account entitlements ($0.99-$7.99), applied once to each save's run. No quick-buy and no real charges. Difficulty can only be picked when starting a run.
+- Art uses 16 AI item/material icons, 16 AI combat textures, and original generated God and Chronarch art. Equipment variants share base slot icon art with palette changes.
+- Use the same origin/browser for all pages (recommended local server: python -m http.server 8765 --bind 127.0.0.1). Existing data from another origin and deleted old purchases cannot automatically be migrated.
+- Run tests/progression-smoke.cjs and tests/progression-ui-smoke.cjs with node, in addition to existing smoke tests.
+
+## Summoning, connected map and Gredex checkout update
+- The gameplay dock has direct access to Party, Backpack, Forge, Items, Skills, Chips, Bytes, Story and Collection, with a prominent central Summon / Gacha button. G = Gacha, B = Backpack, I = Items, P = Party.
+- Summons animate through gate opening, tunnel traversal, energy convergence, and signal rupture before revealing each result individually. Click a card or Next to reveal the next pull. F / Skip to New jumps to the next newly unlocked skin or character, or returns to the summon screen if none remain.
+- World Map (M) shows all 20 regions as a connection diagram derived from actual map exits, clock/secret portals, and one-way glitch-tree routes. Discovered regions retain fast travel.
+- Gredex is a simulated cart: quantities up to 99 for repeatable bundles, applicable once to the chosen existing save. Remove Ads remains permanent and global. Loading a slot now makes that slot the autosave and Hardcore-wipe target. Previously applied token packs remain in their saves; they are not re-granted to new runs.
+- Layered attack VFX include particle trails, impact waves, beams, slashes, lightning, ice, poison clouds, healing and shield/time effects. Existing AI textures are reused with richer animation.
+- New regression suite: node tests/gacha-map-store-smoke.cjs.
+
+### Summon hub update
+Independent God banner, card collection with filters and 3D card rotation, and Prism Exchange (2/5/10/25 shards for 1/2/3/4-star skins; 250 for God). Duplicate God grants 50 shards. Gredex Checkout inside the game uses the same origin as saved games, including file launches. Open the Store from the game to deliver bundles to an existing selected save.
+

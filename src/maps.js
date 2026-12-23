@@ -744,7 +744,7 @@
       };
     }
 
-    return maps;
+    return window.FW2.Progression?.extendMaps(maps) || maps;
   }
 
   window.FW2.Maps = {

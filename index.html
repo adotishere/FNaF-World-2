@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FNaF World 2: Shattered Flipside</title>
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
   <main id="app" aria-label="FNaF World 2 Game Stage">
@@ -34,6 +34,7 @@
             <button id="btn-title-mute" type="button" class="btn btn-ghost" aria-pressed="false">Sound: On</button>
             <a href="home.html" class="btn btn-ghost">Home Hub</a>
             <a href="wiki.html" class="btn btn-secondary">Wiki</a>
+            <a href="completion.html" class="btn btn-secondary">Completion</a>
           </div>
           <p class="title-hint">WASD / Arrows to move · Space / E / Click to interact · P Party · M Map · Esc Menu</p>
         </div>
@@ -46,10 +47,9 @@
           <span id="hud-objective" class="hud-objective">Talk to Fredbear</span>
         </div>
         <div class="hud-group hud-right">
-          <span id="hud-clocks" class="hud-pill" title="Core Clocks recovered">Clocks 0/8</span>
-          <span id="hud-logs" class="hud-pill" title="Memory Logs decrypted">Logs 0/8</span>
+          <span id="hud-clocks" class="hud-pill" title="Core Clocks recovered">Clocks 0/28</span>
+          <span id="hud-logs" class="hud-pill" title="Memory Logs decrypted">Logs 0/48</span>
           <span id="hud-tokens" class="hud-pill hud-gold" title="Faz Tokens">0 T</span>
-          <button id="hud-party-btn" type="button" class="hud-btn" title="Party, Skill Tree, Chips & Bytes (P)">Party</button>
           <button id="hud-sprint-btn" type="button" class="hud-btn" aria-pressed="false" title="Sprint (Hold Shift or Toggle)">Sprint</button>
           <button id="hud-store-btn" type="button" class="hud-btn hud-store" title="Gredex Store">Store</button>
           <button id="hud-map-btn" type="button" class="hud-btn" title="World Map & Warp (M)">Map</button>
@@ -63,6 +63,11 @@
       <!-- Overworld Mini Party Strip -->
       <div id="overworld-party-strip" class="party-strip" hidden aria-label="Active Party Status"></div>
 
+      <nav id="gameplay-dock" class="gameplay-dock" hidden aria-label="Gameplay shortcuts">
+        <div class="dock-group"><button id="hud-party-btn" class="dock-btn" type="button">Party <small>P</small></button><button class="dock-btn" type="button" data-quick-tab="backpack">Backpack <small>B</small></button><button class="dock-btn" type="button" data-quick-tab="forge">Forge</button><button class="dock-btn" type="button" data-quick-tab="items">Items <small>I</small></button></div>
+        <button id="hud-gacha-btn" class="dock-gacha" type="button" ><span class="dock-gacha-star" aria-hidden="true">✦</span><span><strong>SUMMON / GACHA</strong><small id="hud-gacha-cost">50 T / pull</small></span><kbd>G</kbd></button>
+        <div class="dock-group"><button class="dock-btn" type="button" data-quick-tab="skills">Skills</button><button class="dock-btn" type="button" data-quick-tab="chips">Chips</button><button class="dock-btn" type="button" data-quick-tab="bytes">Bytes</button><button class="dock-btn" type="button" data-quick-tab="logs">Story</button><button class="dock-btn" type="button" data-quick-tab="completion">Collection</button></div>
+      </nav>
       <!-- Toast Notifications -->
       <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
@@ -99,7 +104,7 @@
               <button id="battle-item-btn" type="button" class="btn btn-small btn-secondary">Item</button>
               <button id="battle-swap-btn" type="button" class="btn btn-small btn-secondary" title="Swap Team 1 / Team 2 (Tab)">Swap</button>
               <button id="battle-guard-btn" type="button" class="btn btn-small btn-ghost">Guard</button>
-              <button id="battle-run-btn" type="button" class="btn btn-small btn-ghost">Run</button>
+              <button id="battle-run-btn" type="button" class="btn btn-small btn-ghost">Run (R)</button><button id="battle-clock-btn" type="button" class="btn btn-small btn-secondary">Time Stop (C)</button>
             </div>
           </div>
         </div>
@@ -147,7 +152,7 @@
             </div>
           </div>
         </div>
-        <button id="gacha-skip-btn" type="button" class="btn btn-small btn-ghost gacha-skip-btn">Skip ▸</button>
+        <button id="gacha-skip-btn" type="button" class="btn btn-small btn-ghost gacha-skip-btn">Skip animation (F)</button>
       </section>
 
       <!-- Touch Controls for small viewports -->
@@ -174,10 +179,11 @@
     <div class="tab-bar" role="tablist" aria-label="Party Menu Tabs">
       <button type="button" class="tab-btn is-active" data-tab="roster" role="tab" aria-selected="true">Roster</button>
       <button type="button" class="tab-btn" data-tab="skills" role="tab" aria-selected="false">Skill Tree</button>
-      <button type="button" class="tab-btn" data-tab="gacha" role="tab" aria-selected="false">Skin Gacha</button>
       <button type="button" class="tab-btn" data-tab="chips" role="tab" aria-selected="false">Chips</button>
       <button type="button" class="tab-btn" data-tab="bytes" role="tab" aria-selected="false">Bytes</button>
       <button type="button" class="tab-btn" data-tab="items" role="tab" aria-selected="false">Items</button>
+<button type="button" class="tab-btn" data-tab="backpack" role="tab">Backpack</button><button type="button" class="tab-btn" data-tab="forge" role="tab">Recipe Book / Forge</button>
+      <button type="button" class="tab-btn" data-tab="completion" role="tab" aria-selected="false">Completion</button>
       <button type="button" class="tab-btn" data-tab="logs" role="tab" aria-selected="false">Story & Logs</button>
     </div>
     <div id="party-dialog-content" class="dialog-scroll"></div>
@@ -263,16 +269,10 @@
       <button id="pause-enc-btn" type="button" class="btn btn-ghost">Encounters: On</button>
       <button id="pause-ads-btn" type="button" class="btn btn-ghost">Ads: On (5s)</button>
       <button id="pause-event-btn" type="button" class="btn btn-ghost">Event: Both</button>
-      <select id="pause-diff-select" class="btn btn-ghost diff-select" aria-label="Change Difficulty">
-        <option value="normal">Diff: Normal</option>
-        <option value="hard">Diff: Hard ★</option>
-        <option value="hardcore">Diff: Hardcore 💀</option>
-        <option value="nuzlocke">Diff: Nuzlocke ☠</option>
-        <option value="hc_nuz">Diff: HC+Nuzlocke 💀☠</option>
-      </select>
+      <span class="info-meta">Difficulty is locked for this run.</span>
       <button id="pause-arcade-btn" type="button" class="btn btn-secondary">Cupcake Dash</button>
       <button id="pause-full-btn" type="button" class="btn btn-ghost">Fullscreen</button>
-      <button id="pause-store-btn" type="button" class="btn btn-secondary">Fake Store ($)</button>
+      <button id="pause-store-btn" type="button" class="btn btn-secondary">Store ($)</button>
       <button id="pause-cheat-btn" type="button" class="btn btn-ghost" title="Password-protected tester menu (F9)">Cheat Menu</button>
       <button id="pause-title-btn" type="button" class="btn btn-danger">Return to Title</button>
     </div>
@@ -374,15 +374,39 @@
     </div>
   </dialog>
 
+  <dialog id="gacha-dialog" class="game-dialog summon-dialog" aria-labelledby="summon-title">
+    <div class="dialog-header"><h1 id="summon-title">Summon</h1><div id="gacha-wallet"></div><form method="dialog"><button class="btn btn-small btn-ghost">Close</button></form></div>
+    <nav id="gacha-hub-nav" aria-label="Summon sections"></nav>
+    <div id="gacha-hub-content" class="dialog-scroll"></div>
+  </dialog>
+  <dialog id="skin-inspect-dialog" class="game-dialog" aria-labelledby="skin-inspect-title">
+    <div class="dialog-header"><h1 id="skin-inspect-title">Skin card</h1><form method="dialog"><button class="btn btn-small btn-ghost">Close</button></form></div>
+    <div id="skin-inspect-content"></div>
+  </dialog>
+  <dialog id="gredex-dialog" class="game-dialog" aria-labelledby="gredex-title">
+    <div class="dialog-header"><h1 id="gredex-title">Gredex Checkout</h1><form method="dialog"><button class="btn btn-small btn-ghost">Close</button></form></div>
+    <div id="gredex-content" class="dialog-scroll"></div>
+  </dialog>
   <!-- Ordered classic scripts so double-clicking index.html works via file:// too -->
-  <script src="src/audio.js?v=6"></script>
+  <script src="src/rust-engine.generated.js"></script>
+  <script src="src/engine.js?v=1"></script>
+  <script src="src/audio.js?v=7"></script>
   <script src="src/ads.js?v=6"></script>
-  <script src="src/data.js?v=6"></script>
+  <script src="src/data.js?v=20"></script><script src="src/gacha-economy.js?v=1"></script><script src="src/progression.js?v=4"></script><script src="src/store.js?v=3"></script>
   <script src="src/endings.js?v=6"></script>
-  <script src="src/sprites.js?v=6"></script>
-  <script src="src/maps.js?v=6"></script>
-  <script src="src/battle.js?v=6"></script>
-  <script src="src/ui.js?v=6"></script>
-  <script src="src/game.js?v=6"></script>
+  <script src="src/sprites.js?v=21"></script>
+  <script src="src/overworld-sprites.js?v=2"></script><script src="src/maps.js?v=20"></script>
+  <script src="src/attack-art.js?v=2"></script><script src="src/battle.js?v=21"></script>
+  <script src="src/ui.js?v=23"></script><script src="src/gacha.js?v=4"></script><script src="src/gacha-menu.js?v=1"></script><script src="src/checkout.js?v=1"></script><script src="src/world-map.js?v=3"></script>
+  <script src="src/completion.js?v=2"></script>
+  <script src="src/scenery.js?v=2"></script>
+  <script src="src/game.js?v=24"></script>
 </body>
 </html>
+
+
+
+
+
+
+

@@ -34,6 +34,20 @@
         boss: mk('sounds/boss%20music.m4a', true, 0.52),
         airhorn: mk('sounds/very%20loud%20airhorn.m4a', false, 1.0)
       };
+      this.loadAirhornBuffer();
+    },
+
+    loadAirhornBuffer() {
+      if (this._airhornLoading || this.airhornBuffer) return;
+      if (!this.ctx) this.init();
+      if (!this.ctx || typeof fetch !== 'function') return;
+      this._airhornLoading = true;
+      fetch('sounds/very%20loud%20airhorn.m4a')
+        .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('missing'))))
+        .then(buf => this.ctx.decodeAudioData(buf))
+        .then(decoded => { this.airhornBuffer = decoded; })
+        .catch(() => {})
+        .finally(() => { this._airhornLoading = false; });
     },
 
     init() {
@@ -269,25 +283,57 @@
           break;
         case 'airhorn': {
           this.ensureHtmlAudio();
-          const h = this.audioTracks && this.audioTracks.airhorn;
-          if (h && !h._broken && !this.muted) {
+          if (this.muted) break;
+          // Briefly duck background music so the airhorn cuts right through
+          if (this.activeAudio && !this.activeAudio.paused) {
+            const trk = this.activeAudio;
+            const prevVol = trk._baseVol || trk.volume || 0.44;
+            trk._baseVol = prevVol;
+            trk.volume = Math.min(prevVol, 0.14);
+            clearTimeout(this._duckTimer);
+            this._duckTimer = setTimeout(() => {
+              if (trk) trk.volume = trk._baseVol;
+            }, 1600);
+          }
+          // Prefer Web Audio GainNode (4.5x boost!) + compressor straight to destination (bypasses 0.48 master)
+          if (this.ctx && this.airhornBuffer) {
             try {
-              const clone = h.cloneNode(true);
-              clone.volume = 1.0;
-              const p = clone.play();
-              if (p && p.catch) p.catch(() => {
-                // Fallback loud MLG synth horn if blocked or missing
-                this.tone(440, 0.32, 'sawtooth', 0.45, null, 0);
-                this.tone(554, 0.32, 'sawtooth', 0.4, null, 0);
-                this.tone(659, 0.32, 'square', 0.35, null, 0);
+              const src = this.ctx.createBufferSource();
+              src.buffer = this.airhornBuffer;
+              const boost = this.ctx.createGain();
+              boost.gain.value = 4.5;
+              const comp = this.ctx.createDynamicsCompressor();
+              comp.threshold.value = -3;
+              comp.knee.value = 6;
+              comp.ratio.value = 8;
+              comp.attack.value = 0.002;
+              comp.release.value = 0.12;
+              src.connect(boost);
+              boost.connect(comp);
+              comp.connect(this.ctx.destination);
+              src.start(0);
+              break;
+            } catch (_) {}
+          }
+          // Fallback before buffer finishes decoding: stack 3 max-volume HTMLAudio clones
+          this.loadAirhornBuffer();
+          const h = this.audioTracks && this.audioTracks.airhorn;
+          if (h && !h._broken) {
+            try {
+              [0, 18, 36].forEach(delay => {
+                setTimeout(() => {
+                  const clone = h.cloneNode(true);
+                  clone.volume = 1.0;
+                  clone.play().catch(() => {});
+                }, delay);
               });
               break;
             } catch (_) {}
           }
-          // Fallback loud synth horn
-          this.tone(440, 0.32, 'sawtooth', 0.45, null, 0);
-          this.tone(554, 0.32, 'sawtooth', 0.4, null, 0);
-          this.tone(659, 0.32, 'square', 0.35, null, 0);
+          // Synth fallback blasted directly to destination
+          if (this.ctx) {
+            [440, 554, 659].forEach(f => this.tone(f, 0.36, 'sawtooth', 0.9, this.ctx.destination, 0));
+          }
           break;
         }
         case 'gacha':

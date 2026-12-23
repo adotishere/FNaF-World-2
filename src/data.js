@@ -820,6 +820,40 @@
     'sublevel4', 'flipside'
   ];
 
+  const SKINS = {
+    // Common (55%)
+    sepia_retro: { id: 'sepia_retro', name: 'Sepia Retro', rarity: 'common', color: '#c4a47c', filter: 'sepia(0.85) contrast(1.08) brightness(0.96)', glow: null, desc: 'Warm vintage Fazbear photo tint.' },
+    mint_fresh: { id: 'mint_fresh', name: 'Mint Fresh', rarity: 'common', color: '#6fffe9', filter: 'hue-rotate(115deg) saturate(1.15) brightness(1.05)', glow: '#6fffe9', desc: 'Cool peppermint pastel palette.' },
+    bubblegum: { id: 'bubblegum', name: 'Bubblegum Pop', rarity: 'common', color: '#ff85c0', filter: 'hue-rotate(285deg) saturate(1.35) brightness(1.08)', glow: '#ff85c0', desc: 'Bright candy-pink arcade tint.' },
+    midnight: { id: 'midnight', name: 'Midnight Shift', rarity: 'common', color: '#6c8eff', filter: 'hue-rotate(205deg) brightness(0.82) contrast(1.18)', glow: '#4f73ff', desc: 'Dark 12AM security-office blue.' },
+    // Rare (28%)
+    golden_chrome: { id: 'golden_chrome', name: 'Golden Chrome', rarity: 'rare', color: '#ffd45c', filter: 'sepia(0.95) saturate(2.3) brightness(1.12) contrast(1.16)', glow: '#ffd45c', desc: 'Polished metallic gold plating.' },
+    cyber_cyan: { id: 'cyber_cyan', name: 'Cyber Cyan', rarity: 'rare', color: '#38e8ff', filter: 'hue-rotate(155deg) saturate(1.9) contrast(1.22) brightness(1.06)', glow: '#38e8ff', desc: 'Electric neon Flipside armor.' },
+    shadow_void: { id: 'shadow_void', name: 'Shadow Void', rarity: 'rare', color: '#b87cff', filter: 'brightness(0.45) contrast(1.55) saturate(1.4) drop-shadow(0 0 6px #9c4dff)', glow: '#9c4dff', desc: 'Silhouette wrapped in dark violet aura.' },
+    toxic_slime: { id: 'toxic_slime', name: 'Toxic Slime', rarity: 'rare', color: '#7dff4a', filter: 'hue-rotate(78deg) saturate(2.15) contrast(1.18) brightness(1.06)', glow: '#7dff4a', desc: 'Radioactive arcade green sheen.' },
+    // Epic (13%)
+    neon_synth: { id: 'neon_synth', name: 'Neon Synthwave', rarity: 'epic', color: '#ff4fd8', filter: 'hue-rotate(265deg) saturate(2.4) contrast(1.3) brightness(1.08)', glow: '#ff4fd8', desc: 'High-contrast magenta vaporwave glow.' },
+    inferno_lava: { id: 'inferno_lava', name: 'Inferno Lava', rarity: 'epic', color: '#ff5d2e', filter: 'sepia(0.75) hue-rotate(-32deg) saturate(3.1) contrast(1.28) brightness(1.05)', glow: '#ff5d2e', desc: 'Blazing magma embers & orange aura.' },
+    frost_prism: { id: 'frost_prism', name: 'Frost Prism', rarity: 'epic', color: '#9cf6ff', filter: 'hue-rotate(175deg) saturate(1.6) brightness(1.24) contrast(1.15)', glow: '#9cf6ff', desc: 'Icy crystalline shimmer & cool mist.' },
+    // Legendary (4%)
+    rainbow_glitch: { id: 'rainbow_glitch', name: 'Rainbow Glitch', rarity: 'legendary', color: '#ffd45c', filter: 'saturate(2.2) contrast(1.28) brightness(1.1)', animatedHue: true, glow: '#ff5be0', desc: 'Animated shifting rainbow prism effect!' },
+    omega_gold: { id: 'omega_gold', name: 'Omega Gold', rarity: 'legendary', color: '#ffe57f', filter: 'sepia(1) saturate(3.4) brightness(1.22) contrast(1.3) drop-shadow(0 0 9px #ffd45c)', glow: '#ffe57f', desc: 'Radiant gilded aura with blinding shine.' },
+    hyperflip_cosmic: { id: 'hyperflip_cosmic', name: 'Hyperflip Cosmic', rarity: 'legendary', color: '#70f3ff', filter: 'invert(0.88) hue-rotate(180deg) saturate(2.2) contrast(1.25)', animatedHue: true, glow: '#70f3ff', desc: 'Inverted cosmic Flipside glitch energy!' },
+    diamond_holo: { id: 'diamond_holo', name: 'Diamond Holo', rarity: 'legendary', color: '#e6f7ff', filter: 'grayscale(0.35) brightness(1.35) contrast(1.35) saturate(1.5) drop-shadow(0 0 9px #a8f0ff)', glow: '#a8f0ff', desc: 'Prismatic crystalline diamond finish.' }
+  };
+
+  const GACHA_CONFIG = {
+    singleCost: 50,
+    tenCost: 450,
+    pityMax: 10,
+    rarities: {
+      common: { label: 'Common', chance: 0.55, color: '#9cb0d1', refund: 15 },
+      rare: { label: 'Rare', chance: 0.28, color: '#5be0ff', refund: 35 },
+      epic: { label: 'Epic', chance: 0.13, color: '#d07cff', refund: 80 },
+      legendary: { label: 'Legendary', chance: 0.04, color: '#ffd45c', refund: 200 }
+    }
+  };
+
   window.FW2.Data = {
     MOVE_TYPES,
     CHARACTERS,
@@ -836,6 +870,8 @@
     DIALOGUES,
     ENDINGS,
     RECRUIT_QUOTES,
-    ZONE_ORDER
+    ZONE_ORDER,
+    SKINS,
+    GACHA_CONFIG
   };
 })();

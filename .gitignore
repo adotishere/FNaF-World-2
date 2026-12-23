@@ -1,4 +1,5 @@
-# Keep local third-party ad video sources & spliced clips out of the public git repo
+# Keep local third-party ad video sources, spliced clips & local audio out of the public git repo
 ads/
 assets/ads/
+sounds/
 *.tmp

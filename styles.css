@@ -714,6 +714,85 @@ html, body {
   display: none;
 }
 
+/* Skin Gacha */
+.gacha-banner {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(48, 18, 88, 0.96), rgba(18, 42, 78, 0.96));
+  border: 2px solid rgba(255, 212, 92, 0.55);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.gacha-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.gacha-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.gacha-pull-card {
+  padding: 10px 8px;
+  border-radius: 12px;
+  text-align: center;
+  background: rgba(14, 18, 40, 0.94);
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  animation: gachaPop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.gacha-pull-card img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
+.gacha-pull-card.rarity-common { border-color: #9cb0d1; }
+.gacha-pull-card.rarity-rare { border-color: #5be0ff; box-shadow: 0 0 12px rgba(91, 224, 255, 0.28); }
+.gacha-pull-card.rarity-epic { border-color: #d07cff; box-shadow: 0 0 16px rgba(208, 124, 255, 0.38); }
+.gacha-pull-card.rarity-legendary {
+  border-color: #ffd45c;
+  box-shadow: 0 0 22px rgba(255, 212, 92, 0.62);
+  background: linear-gradient(160deg, rgba(64, 42, 10, 0.95), rgba(44, 18, 72, 0.95));
+}
+@keyframes gachaPop {
+  0% { transform: scale(0.7); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.skin-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.gacha-equip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 10px 0 8px;
+}
+.gacha-select {
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #0b1026;
+  color: var(--text-main);
+  border: 1.5px solid rgba(91, 224, 255, 0.45);
+  font: 700 0.85rem var(--font-ui);
+}
+
 .dialogue-box.dialogue-locked {
   border-color: rgba(255, 91, 110, 0.92);
   box-shadow: 0 0 0 3px rgba(255, 91, 110, 0.28), 0 12px 36px rgba(0, 0, 0, 0.78);

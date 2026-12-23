@@ -614,7 +614,12 @@
             img.src = url;
             img.alt = ch.name;
             img.className = 'roster-thumb';
-            if (!unlocked || isPermDead) img.style.filter = 'brightness(0.25) contrast(1.4)';
+            if (!unlocked || isPermDead) {
+              img.style.filter = 'brightness(0.25) contrast(1.4)';
+            } else {
+              const skFilter = window.FW2.Sprites.getSkinCssFilter(ch.id, 0, state);
+              if (skFilter) img.style.filter = skFilter;
+            }
             row.appendChild(img);
           }
           const headCol = el('div', '');
@@ -751,6 +756,148 @@
           bar.append(info, actionBtn);
           wrap.appendChild(bar);
         }
+      } else if (this.currentPartyTab === 'gacha') {
+        const SKINS = window.FW2.Data.SKINS || {};
+        const GC = window.FW2.Data.GACHA_CONFIG || { singleCost: 50, tenCost: 450, pityMax: 10, rarities: {} };
+        state.ownedSkins = state.ownedSkins || [];
+        state.equippedSkins = state.equippedSkins || {};
+        state.gachaPulls = state.gachaPulls || 0;
+        state.gachaPity = state.gachaPity || 0;
+
+        const banner = el('div', 'gacha-banner');
+        const info = el('div', '');
+        const totalPossible = Object.keys(CHARACTERS).length * Object.keys(SKINS).length;
+        info.append(
+          el('div', 'info-card-head', `🎰 Animatronic Skin Gacha`),
+          el('div', 'info-meta', `Tokens: ${state.tokens} T · Skins Owned: ${state.ownedSkins.length}/${totalPossible} · Total Pulls: ${state.gachaPulls}`),
+          el('div', 'info-meta', `Pity: ${state.gachaPity}/${GC.pityMax} until guaranteed Epic+ · Rates: C 55% · R 28% · E 13% · L 4%`)
+        );
+        const actions = el('div', 'gacha-actions');
+        const btn1 = el('button', 'btn btn-small btn-secondary', `Roll 1× (${GC.singleCost} T)`);
+        const btn10 = el('button', 'btn btn-small btn-primary', `Roll 10× (${GC.tenCost} T)`);
+        btn1.type = 'button';
+        btn10.type = 'button';
+        btn1.disabled = state.tokens < GC.singleCost;
+        btn10.disabled = state.tokens < GC.tenCost;
+        btn1.addEventListener('click', () => this.rollGacha(1, state));
+        btn10.addEventListener('click', () => this.rollGacha(10, state));
+        actions.append(btn1, btn10);
+        banner.append(info, actions);
+        wrap.appendChild(banner);
+
+        if (this._lastGachaResults && this._lastGachaResults.length) {
+          wrap.appendChild(el('div', 'info-card-head', 'Latest Pull Results'));
+          const rGrid = el('div', 'gacha-results');
+          this._lastGachaResults.forEach(res => {
+            const ch = CHARACTERS[res.charId];
+            const sk = SKINS[res.skinId];
+            const rarMeta = GC.rarities[sk.rarity] || { label: sk.rarity, color: '#fff' };
+            const card = el('div', `gacha-pull-card rarity-${sk.rarity}`);
+            const url = window.FW2.Sprites.getSpriteUrl(res.charId);
+            if (url) {
+              const img = document.createElement('img');
+              img.src = url;
+              img.alt = `${sk.name} ${ch.name}`;
+              img.style.filter = sk.filter || '';
+              card.appendChild(img);
+            }
+            const rBadge = el('span', 'badge', rarMeta.label.toUpperCase());
+            rBadge.style.color = rarMeta.color;
+            card.append(
+              rBadge,
+              el('div', 'info-card-head', sk.name),
+              el('div', 'info-meta', ch.name),
+              el('span', 'badge ' + (res.isNew ? 'green' : 'gold'), res.isNew ? 'NEW!' : `DUPE +${res.refund}T`)
+            );
+            const eqBtn = el('button', 'btn btn-small btn-ghost', state.equippedSkins[res.charId] === res.skinId ? 'Equipped' : 'Equip');
+            eqBtn.type = 'button';
+            eqBtn.disabled = state.equippedSkins[res.charId] === res.skinId;
+            eqBtn.addEventListener('click', () => {
+              state.equippedSkins[res.charId] = res.skinId;
+              window.FW2.Audio.sfx('confirm');
+              this.toast(`Equipped ${sk.name} on ${ch.name}!`, 'gold');
+              this.renderPartyTab();
+              window.FW2.Game.autoSave();
+            });
+            card.appendChild(eqBtn);
+            rGrid.appendChild(card);
+          });
+          wrap.appendChild(rGrid);
+        }
+
+        // Wardrobe / Equip Skin selector
+        wrap.appendChild(el('div', 'info-card-head', 'Wardrobe — Equip Unlocked Skins'));
+        const charIds = Object.keys(CHARACTERS);
+        if (!this._wardrobeCharId || !CHARACTERS[this._wardrobeCharId]) this._wardrobeCharId = state.activeParty[0] || charIds[0];
+        const eqRow = el('div', 'gacha-equip-row');
+        eqRow.appendChild(el('label', 'info-meta', 'Hero:'));
+        const sel = document.createElement('select');
+        sel.className = 'gacha-select';
+        charIds.forEach(cid => {
+          const cnt = state.ownedSkins.filter(k => k.startsWith(cid + '__')).length;
+          const opt = document.createElement('option');
+          opt.value = cid;
+          opt.textContent = `${CHARACTERS[cid].name} (${cnt}/${Object.keys(SKINS).length} skins)`;
+          if (cid === this._wardrobeCharId) opt.selected = true;
+          sel.appendChild(opt);
+        });
+        sel.addEventListener('change', () => {
+          this._wardrobeCharId = sel.value;
+          this.renderPartyTab();
+        });
+        eqRow.appendChild(sel);
+        const curEquipped = state.equippedSkins[this._wardrobeCharId];
+        const unequipBtn = el('button', 'btn btn-small btn-ghost', 'Use Default Skin');
+        unequipBtn.type = 'button';
+        unequipBtn.disabled = !curEquipped;
+        unequipBtn.addEventListener('click', () => {
+          delete state.equippedSkins[this._wardrobeCharId];
+          window.FW2.Audio.sfx('select');
+          this.renderPartyTab();
+          window.FW2.Game.autoSave();
+        });
+        eqRow.appendChild(unequipBtn);
+        wrap.appendChild(eqRow);
+
+        const sGrid = el('div', 'card-grid');
+        Object.values(SKINS).forEach(sk => {
+          const key = `${this._wardrobeCharId}__${sk.id}`;
+          const owned = state.ownedSkins.includes(key);
+          const equipped = curEquipped === sk.id;
+          const card = el('div', 'info-card' + (equipped ? ' equipped' : '') + (!owned ? ' locked' : ''));
+          const head = el('div', 'info-card-head');
+          const swatch = el('span', 'skin-swatch');
+          swatch.style.background = sk.color;
+          const nameWrap = el('span', '');
+          nameWrap.append(swatch, document.createTextNode(sk.name));
+          const rarBadge = el('span', 'badge', equipped ? 'ON' : owned ? sk.rarity.toUpperCase() : 'LOCKED');
+          rarBadge.style.color = equipped ? '#5cf29b' : (GC.rarities[sk.rarity]?.color || '#ccc');
+          head.append(nameWrap, rarBadge);
+          card.append(head, el('div', 'info-meta', sk.desc));
+          if (owned) {
+            const url = window.FW2.Sprites.getSpriteUrl(this._wardrobeCharId);
+            if (url) {
+              const prev = document.createElement('img');
+              prev.src = url;
+              prev.alt = sk.name;
+              prev.className = 'roster-thumb';
+              prev.style.filter = sk.filter || '';
+              card.appendChild(prev);
+            }
+            const b = el('button', 'btn btn-small ' + (equipped ? 'btn-ghost' : 'btn-primary'), equipped ? 'Equipped' : 'Equip');
+            b.type = 'button';
+            b.disabled = equipped;
+            b.addEventListener('click', () => {
+              state.equippedSkins[this._wardrobeCharId] = sk.id;
+              window.FW2.Audio.sfx('confirm');
+              this.renderPartyTab();
+              window.FW2.Game.autoSave();
+            });
+            card.appendChild(b);
+          }
+          sGrid.appendChild(card);
+        });
+        wrap.appendChild(sGrid);
       } else if (this.currentPartyTab === 'chips') {
         wrap.appendChild(el('p', 'dialog-subtitle', `Equipped Chips (${state.equippedChips.length}/4). Passive combat upgrades for the whole squad.`));
         const grid = el('div', 'card-grid');
@@ -1506,6 +1653,70 @@
       wrap.appendChild(wg);
     },
 
+    rollGacha(count, state) {
+      const { CHARACTERS, SKINS, GACHA_CONFIG: GC } = window.FW2.Data;
+      const cost = count === 10 ? GC.tenCost : GC.singleCost;
+      if ((state.tokens || 0) < cost) {
+        this.toast(`Need ${cost} Faz Tokens to roll!`, 'red');
+        window.FW2.Audio.sfx('cancel');
+        return;
+      }
+      state.tokens -= cost;
+      state.ownedSkins = state.ownedSkins || [];
+      state.equippedSkins = state.equippedSkins || {};
+      state.gachaPulls = state.gachaPulls || 0;
+      state.gachaPity = state.gachaPity || 0;
+
+      const charIds = Object.keys(CHARACTERS);
+      const byRarity = { common: [], rare: [], epic: [], legendary: [] };
+      Object.values(SKINS).forEach(sk => {
+        if (byRarity[sk.rarity]) byRarity[sk.rarity].push(sk.id);
+      });
+
+      const results = [];
+      let totalRefund = 0;
+      let hitLeg = false;
+      for (let i = 0; i < count; i++) {
+        state.gachaPulls++;
+        state.gachaPity++;
+        let rarity;
+        if (state.gachaPity >= GC.pityMax) {
+          rarity = Math.random() < 0.25 ? 'legendary' : 'epic';
+        } else {
+          const r = Math.random();
+          if (r < 0.04) rarity = 'legendary';
+          else if (r < 0.17) rarity = 'epic';
+          else if (r < 0.45) rarity = 'rare';
+          else rarity = 'common';
+        }
+        if (rarity === 'epic' || rarity === 'legendary') state.gachaPity = 0;
+        if (rarity === 'legendary') hitLeg = true;
+
+        const pool = byRarity[rarity];
+        const skinId = pool[Math.floor(Math.random() * pool.length)];
+        const charId = charIds[Math.floor(Math.random() * charIds.length)];
+        const key = `${charId}__${skinId}`;
+        const isNew = !state.ownedSkins.includes(key);
+        let refund = 0;
+        if (isNew) {
+          state.ownedSkins.push(key);
+        } else {
+          refund = (GC.rarities[rarity] && GC.rarities[rarity].refund) || 15;
+          state.tokens += refund;
+          totalRefund += refund;
+        }
+        results.push({ charId, skinId, rarity, isNew, refund });
+      }
+
+      this._lastGachaResults = results;
+      window.FW2.Audio.sfx(hitLeg ? 'levelup' : 'gacha');
+      const newCnt = results.filter(r => r.isNew).length;
+      this.toast(`Rolled ${count}×: ${newCnt} NEW skin${newCnt === 1 ? '' : 's'}${totalRefund ? ` (+${totalRefund}T dupe refund)` : ''}!`, hitLeg ? 'gold' : 'green');
+      this.renderPartyTab();
+      this.updateHUD(state, window.FW2.Game.maps[state.currentMap]);
+      window.FW2.Game.autoSave();
+    },
+
     // --- FULL-SCREEN "A NEW CHALLENGER HAS ARRIVED!" FLASHBANG ---
     triggerChallengerFlash(charId, onDone = null) {
       const ch = window.FW2.Data.CHARACTERS[charId];
@@ -1518,7 +1729,7 @@
       img.hidden = !url;
       nameEl.textContent = ch.name.toUpperCase();
       ov.hidden = false;
-      window.FW2.Audio.sfx('siren');
+      window.FW2.Audio.sfx('airhorn');
       window.FW2.Audio.sfx('challenger');
       let finished = false;
       const finish = () => {

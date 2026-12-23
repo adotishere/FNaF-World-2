@@ -12,6 +12,29 @@
     currentTrack: null,
     seqTimer: null,
     step: 0,
+    audioTracks: null,
+    activeAudio: null,
+
+    ensureHtmlAudio() {
+      if (this.audioTracks) return;
+      const mk = (src, loop, vol) => {
+        try {
+          const a = new Audio(src);
+          a.loop = loop;
+          a.volume = vol;
+          a.preload = 'auto';
+          a.addEventListener('error', () => { a._broken = true; });
+          return a;
+        } catch (_) {
+          return null;
+        }
+      };
+      this.audioTracks = {
+        gameplay: mk('sounds/gameplay%20music.m4a', true, 0.44),
+        boss: mk('sounds/boss%20music.m4a', true, 0.52),
+        airhorn: mk('sounds/very%20loud%20airhorn.m4a', false, 1.0)
+      };
+    },
 
     init() {
       if (this.ctx) {
@@ -40,6 +63,13 @@
       this.muted = !!flag;
       if (this.master && this.ctx) {
         this.master.gain.setTargetAtTime(this.muted ? 0 : 0.48, this.ctx.currentTime, 0.02);
+      }
+      if (this.activeAudio) {
+        if (this.muted) {
+          this.activeAudio.pause();
+        } else {
+          this.activeAudio.play().catch(() => {});
+        }
       }
       try { localStorage.setItem('fw2_muted', this.muted ? '1' : '0'); } catch (_) {}
       return this.muted;
@@ -237,10 +267,66 @@
           this.tone(72, 1.15, 'triangle', 0.28, null, 0.08, 36);
           this.noise(0.55, 0.18, 0, 420);
           break;
+        case 'airhorn': {
+          this.ensureHtmlAudio();
+          const h = this.audioTracks && this.audioTracks.airhorn;
+          if (h && !h._broken && !this.muted) {
+            try {
+              const clone = h.cloneNode(true);
+              clone.volume = 1.0;
+              const p = clone.play();
+              if (p && p.catch) p.catch(() => {
+                // Fallback loud MLG synth horn if blocked or missing
+                this.tone(440, 0.32, 'sawtooth', 0.45, null, 0);
+                this.tone(554, 0.32, 'sawtooth', 0.4, null, 0);
+                this.tone(659, 0.32, 'square', 0.35, null, 0);
+              });
+              break;
+            } catch (_) {}
+          }
+          // Fallback loud synth horn
+          this.tone(440, 0.32, 'sawtooth', 0.45, null, 0);
+          this.tone(554, 0.32, 'sawtooth', 0.4, null, 0);
+          this.tone(659, 0.32, 'square', 0.35, null, 0);
+          break;
+        }
+        case 'gacha':
+          [523, 659, 784, 988, 1319].forEach((n, i) => {
+            this.tone(n, i === 4 ? 0.36 : 0.09, 'triangle', 0.2, null, i * 0.06);
+          });
+          break;
       }
     },
 
     playMusic(track) {
+      this.ensureHtmlAudio();
+      const targetKey = track === 'boss' ? 'boss' : 'gameplay';
+      const el = this.audioTracks && this.audioTracks[targetKey];
+      if (el && !el._broken) {
+        if (this.currentTrack === track && this.activeAudio === el && (!el.paused || this.muted)) return;
+        // Stop chiptune synth & switch HTML audio track
+        if (this.seqTimer) { clearInterval(this.seqTimer); this.seqTimer = null; }
+        if (this.activeAudio && this.activeAudio !== el) {
+          this.activeAudio.pause();
+          try { this.activeAudio.currentTime = 0; } catch (_) {}
+        }
+        this.activeAudio = el;
+        this.currentTrack = track;
+        if (!this.muted) {
+          const p = el.play();
+          if (p && p.catch) {
+            p.catch(() => {
+              // If browser blocks autoplay or file is unavailable, fall back to synth
+              if (this.activeAudio === el && el.paused) this.startSynthMusic(track);
+            });
+          }
+        }
+        return;
+      }
+      this.startSynthMusic(track);
+    },
+
+    startSynthMusic(track) {
       if (this.currentTrack === track && this.seqTimer) return;
       this.currentTrack = track;
       if (this.seqTimer) {
@@ -326,6 +412,13 @@
       if (this.seqTimer) {
         clearInterval(this.seqTimer);
         this.seqTimer = null;
+      }
+      if (this.activeAudio) {
+        this.activeAudio.pause();
+      }
+      if (this.audioTracks) {
+        if (this.audioTracks.gameplay) this.audioTracks.gameplay.pause();
+        if (this.audioTracks.boss) this.audioTracks.boss.pause();
       }
       this.currentTrack = null;
     }

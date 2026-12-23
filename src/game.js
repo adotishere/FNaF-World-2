@@ -87,7 +87,11 @@
       skillPoints: 2,
       eventTheme: 'both',
       noAds: false,
-      deadChars: []
+      deadChars: [],
+      ownedSkins: [],
+      equippedSkins: {},
+      gachaPulls: 0,
+      gachaPity: 0
     };
   }
 
@@ -113,6 +117,10 @@
     s.eventTheme = s.eventTheme || 'both';
     s.noAds = !!s.noAds;
     s.deadChars = s.deadChars || [];
+    s.ownedSkins = s.ownedSkins || [];
+    s.equippedSkins = s.equippedSkins || {};
+    s.gachaPulls = s.gachaPulls || 0;
+    s.gachaPity = s.gachaPity || 0;
     return s;
   }
 

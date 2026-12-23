@@ -107,6 +107,24 @@
     ctx.closePath();
   }
 
+  function getSkinInfo(id, stateOverride = null) {
+    const st = stateOverride || (window.FW2.Game && window.FW2.Game.state);
+    if (!st || !st.equippedSkins) return null;
+    const skinId = st.equippedSkins[id];
+    if (!skinId || !window.FW2.Data || !window.FW2.Data.SKINS) return null;
+    return window.FW2.Data.SKINS[skinId] || null;
+  }
+
+  function getSkinCssFilter(id, time = 0, stateOverride = null) {
+    const sk = getSkinInfo(id, stateOverride);
+    if (!sk) return '';
+    if (sk.animatedHue) {
+      const deg = Math.round((time * 120) % 360);
+      return `${sk.filter} hue-rotate(${deg}deg)`;
+    }
+    return sk.filter || '';
+  }
+
   function drawAiSprite(ctx, id, x, y, drawSize, opts = {}) {
     const img = IMG_CACHE[resolveId(id)];
     const t = opts.time || 0;
@@ -116,6 +134,8 @@
     const squashX = 1 + bounce * 0.032;
     const squashY = 1 - bounce * 0.032;
     const flash = opts.flash || 0;
+    const skin = !opts.boss ? getSkinInfo(id) : null;
+    const skinFilter = !opts.boss ? getSkinCssFilter(id, t) : '';
 
     ctx.save();
     ctx.translate(x, y);
@@ -124,9 +144,10 @@
     }
     ctx.translate(0, bob);
 
-    if (opts.glow) {
+    const glowCol = opts.glow || (skin && skin.glow);
+    if (glowCol) {
       ctx.save();
-      ctx.fillStyle = opts.glow;
+      ctx.fillStyle = glowCol;
       ctx.globalAlpha = 0.24 + Math.sin(t * 6) * 0.08;
       ctx.beginPath();
       ctx.arc(0, 0, drawSize * 0.48, 0, Math.PI * 2);
@@ -140,6 +161,8 @@
       ctx.filter = 'brightness(1.22) contrast(1.25) drop-shadow(0 0 12px #ff3b6b)';
     } else if (flash > 0.2) {
       ctx.filter = `brightness(${1 + flash * 1.9}) saturate(${Math.max(0.15, 1 - flash)})`;
+    } else if (skinFilter) {
+      ctx.filter = skinFilter;
     }
 
     ctx.drawImage(img, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
@@ -312,7 +335,10 @@
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (!spriteId) return;
     if (hasArt(spriteId)) {
+      const f = getSkinCssFilter(spriteId, 0);
+      if (f) ctx.filter = f;
       ctx.drawImage(IMG_CACHE[spriteId], 2, 2, canvas.width - 4, canvas.height - 4);
+      ctx.filter = 'none';
     } else if (window.FW2.Data.ENEMIES[spriteId]) {
       drawEnemy(ctx, window.FW2.Data.ENEMIES[spriteId], canvas.width / 2, canvas.height / 2 + 6, 46, { time: 0.4 });
     } else {
@@ -334,6 +360,8 @@
     drawBackdrop,
     drawProp,
     hasArt,
-    getSpriteUrl
+    getSpriteUrl,
+    getSkinInfo,
+    getSkinCssFilter
   };
 })();

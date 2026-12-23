@@ -290,6 +290,7 @@
         <a href="#sec-enemies" class="tab-btn">Enemies & Bosses</a>
         <a href="#sec-gear" class="tab-btn">Chips / Bytes / Items</a>
         <a href="#sec-skills" class="tab-btn">Skill Tree</a>
+        <a href="#sec-skins" class="tab-btn">Skins & Gacha</a>
         <a href="#sec-clocks" class="tab-btn">Clocks & Logs</a>
         <a href="#sec-quests" class="tab-btn">Quests & Coliseum</a>
         <a href="#sec-trophies" class="tab-btn">Trophies</a>
@@ -434,11 +435,28 @@
           head.append(img, meta);
           card.append(head, el('div', 'stat-row', `HP ${ch.hp} · ATK ${ch.atk} · DEF ${ch.def} · SPD ${ch.spd}`));
           const ml = el('div', 'wiki-move-list');
+          const describeMove = (m) => {
+            if (m.kind === 'damage') {
+              const parts = [`Deals ${m.power}× ATK DMG`];
+              if (m.hits && m.hits > 1) parts.push(`(${m.hits} hits)`);
+              parts.push(m.target === 'allEnemies' ? 'to ALL foes' : 'to 1 foe');
+              if (m.ignoreDef) parts.push('· Ignores DEF');
+              if (m.critBonus) parts.push(`· +${Math.round(m.critBonus * 100)}% Crit`);
+              if (m.status) parts.push(`· Inflicts ${m.status.toUpperCase()} (${m.turns || 2}t)`);
+              if (m.recoil) parts.push(`· ${Math.round(m.recoil * 100)}% HP recoil`);
+              return parts.join(' ');
+            }
+            if (m.kind === 'heal') return `Heals ${Math.round(m.power * 100)}% max HP (${m.target === 'allAllies' ? 'entire party' : 'lowest ally'})`;
+            if (m.kind === 'reviveHeal') return `Revives & heals ALL allies by ${Math.round(m.power * 100)}% max HP (no revive in Nuzlocke)`;
+            if (m.kind === 'buff') return `Grants ${(m.buff || []).join(' + ').toUpperCase()} to party (${m.turns || 3}t)${m.healPct ? ` + heals ${Math.round(m.healPct * 100)}% HP` : ''}`;
+            if (m.kind === 'mystery') return `Randomly: Party Shield+Haste, AoE Glitch Lightning (3.1× ATK), or Golden Heal (55% HP)`;
+            return m.desc || '';
+          };
           ch.moves.forEach(m => {
             const row = el('div', '');
             const pill = el('span', 'wiki-move-pill', m.name);
             pill.style.background = moveColors[m.color] || '#555';
-            row.append(pill, document.createTextNode(m.desc));
+            row.append(pill, document.createTextNode(describeMove(m)));
             ml.appendChild(row);
           });
           card.appendChild(ml);
@@ -470,6 +488,17 @@
             el('div', 'info-meta', `Recruits: ${recruits}`),
             el('div', 'info-meta', `Chests: ${chests}`)
           );
+          const features = [];
+          if ((m.fountains || []).length) features.push('Full-party Healing Fountain');
+          if ((m.npcs || []).some(n => n.kind === 'shop')) features.push('Lolbit Shop');
+          if ((m.npcs || []).some(n => n.kind === 'fishing')) features.push('DeeDee Fishing Pier (Red Pearl)');
+          if ((m.npcs || []).some(n => n.kind === 'coliseum')) features.push('6-Round Coliseum Boss Rush');
+          if ((m.npcs || []).some(n => n.kind === 'ramble')) features.push('Old Man Ramble (200-line NPC)');
+          if ((m.beacons || []).length) features.push('3-Beacon Seal Puzzle (1→2→3)');
+          if ((m.bosses || []).some(b => b.clock)) features.push('Core Clock Boss');
+          if ((m.bosses || []).some(b => b.finalBoss)) features.push('Final Boss Arena');
+          if ((m.bosses || []).some(b => b.secretBoss)) features.push('Secret Boss Arena');
+          if (features.length) card.append(el('div', 'info-meta', `What's here: ${features.join(' · ')}`));
           if ((m.logs || []).length) card.appendChild(el('div', 'badge pink', `Memory Log: ${m.logs.map(l => l.id).join(', ')}`));
           if ((m.beacons || []).length) card.appendChild(el('div', 'badge green', 'Puzzle: 3-Beacon Seal (1 → 2 → 3)'));
           tagCard(card, 'zone', zid);
@@ -494,8 +523,15 @@
           card.append(el('div', 'info-meta', `Rewards: ${en.xp} XP · ${en.tokens} T`));
           if (whereEnemy[en.id]) card.appendChild(el('div', 'info-meta', `📍 Where: ${whereEnemy[en.id].slice(0, 3).join(' · ')}`));
           card.append(el('div', 'info-meta', en.desc || ''));
-          card.append(el('div', 'info-meta', `Moves: ${en.moves.map(mv => mv.name).join(', ')}`));
-          if (en.phaseLine) card.appendChild(el('div', 'info-meta', `Phase 2: "${en.phaseLine}"`));
+          const moveDesc = en.moves.map(mv => {
+            const extras = [];
+            if (mv.aoe) extras.push('AoE');
+            if (mv.status) extras.push(mv.status.toUpperCase());
+            return `${mv.name} (${mv.power}× ATK${extras.length ? ', ' + extras.join('+') : ''})`;
+          }).join(' · ');
+          card.append(el('div', 'info-meta', `What its moves do: ${moveDesc}`));
+          if (en.boss) card.append(el('div', 'info-meta', 'Boss rule: Enters Phase 2 Overdrive at 50% HP (60% HP on Hard Mode: +12% heal, AoE DEF-down shockwave, 30% follow-up turn).'));
+          if (en.phaseLine) card.appendChild(el('div', 'info-meta', `Phase 2 line: "${en.phaseLine}"`));
           tagCard(card, 'enemy', en.id, { boss: !!en.boss });
           g.appendChild(card);
         });
@@ -503,25 +539,44 @@
 
       // 4. Chips, Bytes & Items
       {
+        const byteKindDesc = {
+          dmg: 'Fires single-target damage',
+          aoe: 'Hits ALL enemies at once',
+          slow: 'Deals damage & pushes enemy ATB back -28%',
+          drain: 'Damages a foe & heals weakest ally for 70% of dmg',
+          heal: 'Heals lowest-HP ally',
+          healAll: 'Heals entire party',
+          shield: 'Grants Shield (-42% damage taken, 2t) to entire party'
+        };
+        const itemEffectDesc = (i) => {
+          if (i.kind === 'heal') return `Heals ${i.amount} HP to ${i.target === 'allAllies' ? 'ALL living allies' : 'the lowest-HP ally'}.`;
+          if (i.kind === 'revive') return `Revives a KO'd ally at ${Math.round(i.amount * 100)}% max HP (blocked in Nuzlocke — refunded!).`;
+          if (i.kind === 'buff') return `Grants ${(i.buff || []).join(' + ').toUpperCase()} to all living allies for ${i.turns || 3} turns.`;
+          if (i.id === 'red_pearl') return 'Unlocks the crimson portal in Deep Mine to enter Sub-Level 4 & fight Redbear-0.';
+          if (i.id === 'golden_ticket') return 'Proof of clearing all 6 rounds of Pinwheel Circus Coliseum.';
+          if (i.id === 'pumpkin_crown') return 'Trophy key item dropped by Jack-O-King in the Pumpkin Patch.';
+          if (i.id === 'star_ornament') return "Trophy key item dropped by Frost-Krampus in Santa's Toyland.";
+          return i.desc;
+        };
         const g = makeSection('sec-gear', 'Chips, Bytes & Items', `${Object.keys(D.CHIPS).length + Object.keys(D.BYTES).length + Object.keys(D.ITEMS).length} Total`);
         Object.values(D.CHIPS).forEach(c => {
           const card = el('div', 'wiki-card');
           const loc = [...(whereChip[c.id] || []), shopStr].join(' | ');
-          card.append(el('div', 'info-card-head', `CHIP: ${c.name}`), el('span', 'badge green', `${c.cost} T`), el('div', 'info-meta', c.desc), el('div', 'info-meta', `Where: ${loc}`));
+          card.append(el('div', 'info-card-head', `CHIP: ${c.name}`), el('span', 'badge green', `${c.cost} T · Passive (4 slots)`), el('div', 'info-meta', `What it does: ${c.desc}`), el('div', 'info-meta', `Where: ${loc}`));
           tagCard(card, 'chip', c.id);
           g.appendChild(card);
         });
         Object.values(D.BYTES).forEach(b => {
           const card = el('div', 'wiki-card');
           const loc = [...(whereByte[b.id] || []), ...(b.id === 'bee_byte' ? ['Starter Byte'] : []), shopStr].join(' | ');
-          card.append(el('div', 'info-card-head', `BYTE: ${b.name}`), el('span', 'badge gold', `${b.cost} T · Upgradeable Lv1→Lv5`), el('div', 'info-meta', `${b.desc} (Base every ${b.interval}s)`), el('div', 'info-meta', `Where: ${loc}`));
+          card.append(el('div', 'info-card-head', `BYTE: ${b.name}`), el('span', 'badge gold', `${b.cost} T · Upgradeable Lv1→Lv5`), el('div', 'info-meta', `What it does: ${byteKindDesc[b.kind] || b.desc} (Base power ${b.power}, every ${b.interval}s; +45% power & -12% cooldown per upgrade level).`), el('div', 'info-meta', `Where: ${loc}`));
           tagCard(card, 'byte', b.id);
           g.appendChild(card);
         });
         Object.values(D.ITEMS).forEach(i => {
           const card = el('div', 'wiki-card');
           const loc = i.key ? (whereItem[i.id] || ['Special Event']).join(' | ') : [...(whereItem[i.id] || []), shopStr].join(' | ');
-          card.append(el('div', 'info-card-head', `ITEM: ${i.name}`), el('span', 'badge ' + (i.key ? 'pink' : ''), i.key ? 'KEY ITEM' : `${i.cost} T`), el('div', 'info-meta', i.desc), el('div', 'info-meta', `Where: ${loc}`));
+          card.append(el('div', 'info-card-head', `ITEM: ${i.name}`), el('span', 'badge ' + (i.key ? 'pink' : ''), i.key ? 'KEY ITEM' : `${i.cost} T`), el('div', 'info-meta', `What it does: ${itemEffectDesc(i)}`), el('div', 'info-meta', `Where: ${loc}`));
           tagCard(card, 'item', i.id);
           g.appendChild(card);
         });
@@ -536,9 +591,41 @@
           card.append(
             el('div', 'info-card-head', `${s.branch} T${s.tier}: ${s.name}`),
             el('span', 'badge gold', `${s.cost} SP ${s.req ? `· Requires ${s.req}` : '· Root Node'}`),
-            el('div', 'info-meta', s.desc)
+            el('div', 'info-meta', `What it does: ${s.desc}`)
           );
           tagCard(card, 'skill', s.id);
+          g.appendChild(card);
+        });
+      }
+
+      // 5B. Character Skins & Gacha
+      {
+        const SKINS = D.SKINS || {};
+        const GC = D.GACHA_CONFIG || { singleCost: 50, tenCost: 450, pityMax: 10, rarities: {} };
+        const g = makeSection('sec-skins', 'Character Skins & Gacha', `${Object.keys(SKINS).length} Skins`);
+        const infoCard = el('div', 'wiki-card');
+        infoCard.style.borderLeft = '4px solid #ffd45c';
+        infoCard.append(
+          el('div', 'info-card-head', 'How Skin Gacha Works'),
+          el('div', 'info-meta', `What it does: Roll inside Party → Skin Gacha! Unlocks cosmetic sprite skins (custom filter + glow aura) visible in overworld, battle, portraits, and roster.`),
+          el('div', 'info-meta', `Costs: 1× Pull = ${GC.singleCost} T · 10× Pull = ${GC.tenCost} T (10% discount). Pity: Guaranteed Epic+ every ${GC.pityMax} pulls.`),
+          el('div', 'info-meta', `Rates: Common 55% (+15T dupe) · Rare 28% (+35T dupe) · Epic 13% (+80T dupe) · Legendary 4% (+200T dupe).`)
+        );
+        g.appendChild(infoCard);
+        Object.values(SKINS).forEach(sk => {
+          const rar = GC.rarities[sk.rarity] || { label: sk.rarity, color: '#fff', refund: 0 };
+          const card = el('div', 'wiki-card');
+          card.style.borderLeft = `4px solid ${rar.color}`;
+          const hd = el('div', 'info-card-head');
+          const sw = el('span', '');
+          sw.style.cssText = `display:inline-block;width:12px;height:12px;border-radius:50%;background:${sk.color};border:1px solid #fff;margin-right:6px;vertical-align:middle;`;
+          hd.append(sw, document.createTextNode(sk.name));
+          card.append(
+            hd,
+            el('span', 'badge', `${rar.label.toUpperCase()} · ${Math.round((rar.chance || 0) * 100)}% · Dupe +${rar.refund}T`),
+            el('div', 'info-meta', `What it does: ${sk.desc}${sk.animatedHue ? ' (Animated hue-shift!)' : ''}`)
+          );
+          tagCard(card, 'skin', sk.id);
           g.appendChild(card);
         });
       }
@@ -629,7 +716,9 @@
           { t: 'Sprint Button', d: 'Hold Shift OR click the HUD Sprint button to run nearly twice as fast (5.4 → 9.4 tiles/sec) across all 20 regions!' },
           { t: 'Find: Heroes Chip', d: 'Chest in Dusting Fields (17,2) or Lolbit Shop (140T). Raises Challenger duel odds from 20% → 65% on BOTH patrols & random encounters, plus +10% party SPD!' },
           { t: 'Gredex Storefront', d: 'Accessible from HUD Store → Gredex Checkout ↗ (gredex.html). Simulated game storefront checkout (no real payments).' },
-          { t: 'Old Man Ramble (200-Line NPC)', d: 'Located in Fazbear Hills (8,9) right below the main path by the pond. Locks you in an unskippable 200-line monologue (Escape & HUD blocked). Survive all 200 lines for +500 Faz Tokens & +1 Skill Point!', flagId: 'ramble_200' }
+          { t: 'Old Man Ramble (200-Line NPC)', d: 'Located in Fazbear Hills (8,9) right below the main path by the pond. Locks you in an unskippable 200-line monologue (Escape & HUD blocked). Survive all 200 lines for +500 Faz Tokens & +1 Skill Point!', flagId: 'ramble_200' },
+          { t: 'New Music & Airhorn Flashbang', d: 'Uses sounds/gameplay music.m4a for overworld/battles, sounds/boss music.m4a for bosses, and blasts sounds/very loud airhorn.m4a whenever "A NEW CHALLENGER HAS ARRIVED!" flashbangs your screen!' },
+          { t: 'Character Skin Gacha', d: 'Open Party (P) → Skin Gacha to roll 1× (50T) or 10× (450T) for 15 visual skins across all 30 animatronics. Equipped skins change sprite filters & glow auras everywhere in the game!' }
         ];
         notes.forEach(n => {
           const card = el('div', 'wiki-card');
@@ -830,6 +919,11 @@
           } else if (cat === 'flag') {
             isDone = flags.includes(id);
             label = isDone ? '✓ SURVIVED' : '○ NOT DONE';
+          } else if (cat === 'skin') {
+            const ownedSkins = st.ownedSkins || [];
+            const cnt = ownedSkins.filter(k => k.endsWith('__' + id)).length;
+            isDone = cnt > 0;
+            label = isDone ? `✓ OWNED (${cnt}/30 heroes)` : '○ NOT PULLED';
           }
 
           bump(cat, isDone);
@@ -862,6 +956,7 @@
         setSec('sec-enemies', `${dones.enemy || 0} / ${totals.enemy || 0} Found`);
         setSec('sec-gear', `${(dones.chip || 0) + (dones.byte || 0) + (dones.item || 0)} / ${(totals.chip || 0) + (totals.byte || 0) + (totals.item || 0)} Owned`);
         setSec('sec-skills', `${dones.skill || 0} / ${totals.skill || 0} Learned`);
+        setSec('sec-skins', `${dones.skin || 0} / ${totals.skin || 0} Types · ${(st.ownedSkins || []).length} Total`);
         setSec('sec-clocks', `${dones.clock || 0}/${totals.clock || 0} Clocks · ${dones.log || 0}/${totals.log || 0} Logs`);
         setSec('sec-quests', `${dones.quest || 0}/${totals.quest || 0} Quests · ${dones.coliseum || 0}/${totals.coliseum || 0} Rounds`);
         setSec('sec-trophies', `${dones.trophy || 0} / ${totals.trophy || 0} Unlocked`);
@@ -876,6 +971,7 @@
           ['Bytes', dones.byte || 0, totals.byte || 0],
           ['Items', dones.item || 0, totals.item || 0],
           ['Skills', dones.skill || 0, totals.skill || 0],
+          ['Skins', dones.skin || 0, totals.skin || 0],
           ['Clocks', dones.clock || 0, totals.clock || 0],
           ['Logs', dones.log || 0, totals.log || 0],
           ['Quests', dones.quest || 0, totals.quest || 0],

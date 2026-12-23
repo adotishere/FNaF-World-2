@@ -1,0 +1,313 @@
+/* AI Art Sprite Loader + FNaF World bouncy animation & fallback procedural renderer */
+(function () {
+  window.FW2 = window.FW2 || {};
+
+  // Preload all 51 transparent PNG sprites from assets/sprites/ + 12 painted biome backdrops
+  const SPRITE_IDS = [
+    'freddy', 'bonnie', 'chica', 'foxy',
+    'toy_freddy', 'toy_bonnie', 'toy_chica', 'mangle',
+    'withered_bonnie', 'withered_foxy', 'puppet', 'balloon_boy',
+    'springtrap', 'golden_freddy', 'phantom_freddy', 'phantom_mangle',
+    'nightmare_freddy', 'nightmare_bonnie', 'nightmare_fredbear', 'nightmare',
+    'circus_baby', 'funtime_foxy', 'ennard', 'shadow_bonnie',
+    'fredbear', 'lolbit', 'deedee', 'omc',
+    'boss_hopper', 'boss_timber', 'boss_frost', 'boss_malware',
+    'boss_nullbear', 'boss_redbear', 'boss_buba',
+    'gear_rat', 'mechrab', 'quarry_crab', 'chopper_bot', 'snow_cone',
+    'lily_frog', 'ballboy', 'gold_endo', 'mine_endo', 'tomb_ghost',
+    'red_shade', 'sub_bug', 'pixel_wisp', 'boss_mad_endo', 'boss_dread', 'boss_pork'
+  ];
+
+  const ALIAS = {
+    boss_yeti: 'boss_frost',
+    boss_pearl: 'quarry_crab',
+    boss_cog: 'boss_mad_endo',
+    boss_warden: 'tomb_ghost',
+    boss_auto: 'chopper_bot',
+    boss_geist: 'boss_malware'
+  };
+
+  const BG_IDS = ['hills', 'woods', 'dusting', 'lake', 'redlake', 'funhouse', 'circus', 'yard', 'mine', 'subtunnel', 'flipside', 'geist'];
+  const BG_CACHE = {};
+  const BG_READY = {};
+
+  BG_IDS.forEach(id => {
+    const img = new Image();
+    img.onload = () => { BG_READY[id] = true; };
+    img.src = `assets/bg/${id}.jpg`;
+    BG_CACHE[id] = img;
+  });
+
+  function drawBackdrop(ctx, biome, w, h) {
+    const key = BG_READY[biome] ? biome : (BG_READY.hills ? 'hills' : null);
+    if (key && BG_CACHE[key].complete && BG_CACHE[key].naturalWidth > 0) {
+      ctx.drawImage(BG_CACHE[key], 0, 0, w, h);
+      return true;
+    }
+    return false;
+  }
+
+  const IMG_CACHE = {};
+  const READY = {};
+
+  SPRITE_IDS.forEach(id => {
+    const img = new Image();
+    img.onload = () => { READY[id] = true; };
+    img.onerror = () => { READY[id] = false; };
+    img.src = `assets/sprites/${id}.png`;
+    IMG_CACHE[id] = img;
+  });
+
+  function resolveId(id) {
+    return ALIAS[id] || id;
+  }
+
+  function hasArt(id) {
+    const rid = resolveId(id);
+    return !!(READY[rid] && IMG_CACHE[rid] && IMG_CACHE[rid].complete && IMG_CACHE[rid].naturalWidth > 0);
+  }
+
+  function drawShadow(ctx, x, y, rx, ry) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    ctx.closePath();
+  }
+
+  function drawAiSprite(ctx, id, x, y, drawSize, opts = {}) {
+    const img = IMG_CACHE[resolveId(id)];
+    const t = opts.time || 0;
+    const facing = opts.facing || 1;
+    const bounce = Math.sin(t * 5.2);
+    const bob = opts.bob !== undefined ? opts.bob : bounce * (opts.boss ? 5 : 2.6);
+    const squashX = 1 + bounce * 0.032;
+    const squashY = 1 - bounce * 0.032;
+    const flash = opts.flash || 0;
+
+    ctx.save();
+    ctx.translate(x, y);
+    if (!opts.noShadow) {
+      drawShadow(ctx, 0, drawSize * 0.44, drawSize * 0.28, drawSize * 0.085);
+    }
+    ctx.translate(0, bob);
+
+    if (opts.glow) {
+      ctx.save();
+      ctx.fillStyle = opts.glow;
+      ctx.globalAlpha = 0.24 + Math.sin(t * 6) * 0.08;
+      ctx.beginPath();
+      ctx.arc(0, 0, drawSize * 0.48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.scale(facing * squashX, squashY);
+
+    if (opts.phase2) {
+      ctx.filter = 'brightness(1.22) contrast(1.25) drop-shadow(0 0 12px #ff3b6b)';
+    } else if (flash > 0.2) {
+      ctx.filter = `brightness(${1 + flash * 1.9}) saturate(${Math.max(0.15, 1 - flash)})`;
+    }
+
+    ctx.drawImage(img, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+    ctx.filter = 'none';
+
+    // Subtle glitch bar animation for corrupted Flipside bosses
+    if ((id === 'boss_nullbear' || id === 'boss_malware' || id === 'shadow_bonnie') && Math.sin(t * 14) > 0.62) {
+      ctx.globalAlpha = 0.4;
+      ctx.fillStyle = id === 'boss_nullbear' ? '#ff3b6b' : '#5be0ff';
+      ctx.fillRect(-drawSize * 0.34, Math.sin(t * 27) * drawSize * 0.22, drawSize * 0.68, 3);
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.restore();
+  }
+
+  function drawHero(ctx, id, x, y, size = 34, opts = {}) {
+    if (hasArt(id)) {
+      // Scale AI art generously so characters look rich & expressive like FNaF World!
+      const drawSize = size * 1.62;
+      drawAiSprite(ctx, id, x, y - drawSize * 0.08, drawSize, opts);
+      return;
+    }
+
+    // Fallback shape renderer (only used briefly before PNG loads or if missing)
+    const { CHARACTERS } = window.FW2.Data;
+    const ch = CHARACTERS[id] || { body: '#9e6232', belly: '#d8a674', accent: '#222', eye: '#5be0ff' };
+    const s = size / 34;
+    ctx.save();
+    ctx.translate(x, y + Math.sin((opts.time || 0) * 5) * 2);
+    if (!opts.noShadow) drawShadow(ctx, 0, 14 * s, 12 * s, 4 * s);
+    ctx.scale((opts.facing || 1) * s, s);
+    ctx.fillStyle = ch.body;
+    ctx.strokeStyle = '#111';
+    ctx.lineWidth = 1.6;
+    roundRect(ctx, -10, -2, 20, 14, 6); ctx.fill(); ctx.stroke();
+    roundRect(ctx, -12, -20, 24, 19, 9); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = ch.belly;
+    ctx.beginPath(); ctx.ellipse(0, 5, 6, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(-4.5, -12, 3, 0, Math.PI * 2); ctx.arc(4.5, -12, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = ch.eye;
+    ctx.beginPath(); ctx.arc(-4.2, -12, 1.5, 0, Math.PI * 2); ctx.arc(4.8, -12, 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawEnemy(ctx, enemy, x, y, size = 48, opts = {}) {
+    if (enemy && hasArt(enemy.id)) {
+      const drawSize = size * (enemy.boss ? 2.15 : 1.75);
+      drawAiSprite(ctx, enemy.id, x, y - drawSize * 0.04, drawSize, { ...opts, boss: !!enemy.boss });
+      return;
+    }
+
+    const t = opts.time || 0;
+    const bounce = Math.sin(t * 4.2 + x * 0.04);
+    const bob = bounce * (enemy.boss ? 5 : 3.5);
+    const s = (size / 48) * (enemy.boss ? 1.38 : 1);
+    const flash = opts.flash || 0;
+    const phase2 = opts.phase2 || false;
+    const col = phase2 ? '#ff3b6b' : (enemy.color || '#9d63ff');
+
+    ctx.save();
+    ctx.translate(x, y + bob);
+    drawShadow(ctx, 0, 22 * s - bob * 0.5, 19 * s, 6 * s);
+    ctx.scale(s * (1 + bounce * 0.04), s * (1 - bounce * 0.04));
+    ctx.strokeStyle = '#0d0c18';
+    ctx.lineWidth = 2;
+
+    if (enemy.boss) {
+      ctx.save();
+      ctx.globalAlpha = phase2 ? 0.45 : 0.22;
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(0, -2, 28 + Math.sin(t * 6) * 3, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    if (enemy.style === 'endo') {
+      // Glossy metallic Endoskeleton inspired by Mad Endo / Gold Endo
+      ctx.fillStyle = col;
+      roundRect(ctx, -14, -20, 28, 34, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#181a28';
+      roundRect(ctx, -10, -15, 20, 11, 4); ctx.fill();
+      ctx.fillStyle = enemy.id === 'gold_endo' ? '#fff7a8' : '#ff4f79';
+      ctx.beginPath(); ctx.arc(-5, -9.5, 3, 0, Math.PI * 2); ctx.arc(5, -9.5, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#d9e3f0';
+      for (let i = -8; i <= 6; i += 4) ctx.fillRect(i, 4, 2.4, 5);
+    } else if (enemy.style === 'clown' || enemy.style === 'boss_pork') {
+      ctx.fillStyle = col;
+      roundRect(ctx, -15, -10, 30, 26, 10); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffd45c';
+      ctx.beginPath(); ctx.moveTo(-12, -16); ctx.lineTo(0, -32); ctx.lineTo(12, -16); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff0f6';
+      roundRect(ctx, -16, -20, 32, 21, 10); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ff3b6b';
+      ctx.beginPath(); ctx.arc(0, -8, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#1a1026';
+      ctx.beginPath(); ctx.arc(-6.5, -12, 2.8, 0, Math.PI * 2); ctx.arc(6.5, -12, 2.8, 0, Math.PI * 2); ctx.fill();
+    } else if (enemy.style === 'cone') {
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.moveTo(-15, 14); ctx.lineTo(-10, -16); ctx.lineTo(10, -16); ctx.lineTo(15, 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e6fbff';
+      ctx.beginPath(); ctx.arc(0, -16, 12, Math.PI, 0); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#0c233a';
+      ctx.beginPath(); ctx.arc(-4.5, -9, 2.6, 0, Math.PI * 2); ctx.arc(4.5, -9, 2.6, 0, Math.PI * 2); ctx.fill();
+    } else if (enemy.style === 'ghost' || enemy.style === 'glitch') {
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(0, -6, 15, Math.PI, 0); ctx.lineTo(15, 14); ctx.lineTo(8, 8); ctx.lineTo(0, 15); ctx.lineTo(-8, 8); ctx.lineTo(-15, 14); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(-5.5, -7, 3.2, 0, Math.PI * 2); ctx.arc(5.5, -7, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#140c24';
+      ctx.beginPath(); ctx.arc(-5.5, -7, 1.6, 0, Math.PI * 2); ctx.arc(5.5, -7, 1.6, 0, Math.PI * 2); ctx.fill();
+    } else if (enemy.style === 'crab') {
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.ellipse(0, 0, 16, 12, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(-18, -6, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(18, -6, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(-5, -8, 3.6, 0, Math.PI * 2); ctx.arc(5, -8, 3.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#111';
+      ctx.beginPath(); ctx.arc(-5, -8, 1.8, 0, Math.PI * 2); ctx.arc(5, -8, 1.8, 0, Math.PI * 2); ctx.fill();
+    } else {
+      // Rat / Bot / Frog
+      ctx.fillStyle = col;
+      roundRect(ctx, -15, -15, 30, 30, 11); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      ctx.beginPath(); ctx.ellipse(0, 4, 9, 6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(-12, -16, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(12, -16, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(-5.5, -5, 3.6, 0, Math.PI * 2); ctx.arc(5.5, -5, 3.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = enemy.boss ? '#ff1f4c' : '#1b1429';
+      ctx.beginPath(); ctx.arc(-5.5, -5, 1.8, 0, Math.PI * 2); ctx.arc(5.5, -5, 1.8, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#0d0c18'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(-10, -10); ctx.lineTo(-2, -8); ctx.moveTo(10, -10); ctx.lineTo(2, -8); ctx.stroke();
+    }
+
+    if (flash > 0) {
+      ctx.globalAlpha = Math.min(0.85, flash);
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawByte(ctx, byte, x, y, t) {
+    const bob = Math.sin(t * 6.5 + x) * 5;
+    ctx.save();
+    ctx.translate(x, y + bob);
+    // Authentic FNaF World glowing winged/orb byte style
+    ctx.fillStyle = byte.color;
+    ctx.shadowColor = byte.color;
+    ctx.shadowBlur = 14;
+    ctx.beginPath(); ctx.arc(0, 0, 9.5, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.beginPath(); ctx.ellipse(-10, -2, 6, 3.5, -0.4, 0, Math.PI * 2); ctx.ellipse(10, -2, 6, 3.5, 0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(0, 0, 9.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#0f1326';
+    ctx.beginPath(); ctx.arc(-3, -1, 1.8, 0, Math.PI * 2); ctx.arc(3, -1, 1.8, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawPortrait(canvas, spriteId) {
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!spriteId) return;
+    if (hasArt(spriteId)) {
+      ctx.drawImage(IMG_CACHE[spriteId], 2, 2, canvas.width - 4, canvas.height - 4);
+    } else if (window.FW2.Data.ENEMIES[spriteId]) {
+      drawEnemy(ctx, window.FW2.Data.ENEMIES[spriteId], canvas.width / 2, canvas.height / 2 + 6, 46, { time: 0.4 });
+    } else {
+      drawHero(ctx, spriteId, canvas.width / 2, canvas.height / 2 + 12, 52, { time: 0.2, noShadow: true });
+    }
+  }
+
+  function getSpriteUrl(id) {
+    const rid = resolveId(id);
+    return hasArt(rid) ? `assets/sprites/${rid}.png` : null;
+  }
+
+  window.FW2.Sprites = {
+    drawHero,
+    drawEnemy,
+    drawByte,
+    drawPortrait,
+    drawShadow,
+    drawBackdrop,
+    hasArt,
+    getSpriteUrl
+  };
+})();

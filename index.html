@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FNaF World 2: Shattered Flipside</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main id="app" aria-label="FNaF World 2 Game Stage">
+    <div id="stage-frame">
+      <canvas id="game-canvas" width="960" height="600" aria-label="FNaF World 2 Interactive Game Canvas"></canvas>
+
+      <!-- Title Overlay (transparent over live animated world canvas) -->
+      <section id="title-overlay" class="overlay-screen" aria-label="Title Screen">
+        <div class="title-card">
+          <p class="eyebrow">ANIMATRONICA • UPDATE 2.0 ARCHIVE</p>
+          <h1 class="game-title">
+            <span class="title-fnaf">FNaF</span>
+            <span class="title-world">WORLD 2</span>
+            <span class="title-sub">SHATTERED FLIPSIDE</span>
+          </h1>
+          <div class="title-actions">
+            <button id="btn-new-game" type="button" class="btn btn-primary">New Game</button>
+            <button id="btn-continue" type="button" class="btn btn-secondary" hidden>Continue</button>
+            <button id="btn-load-slot" type="button" class="btn btn-ghost">Load Save</button>
+            <button id="btn-title-mode" type="button" class="btn btn-ghost" aria-pressed="false">Mode: Normal</button>
+            <button id="btn-title-mute" type="button" class="btn btn-ghost" aria-pressed="false">Sound: On</button>
+          </div>
+          <p class="title-hint">WASD / Arrows to move · Space / E / Click to interact · P Party · M Map · Esc Menu</p>
+        </div>
+      </section>
+
+      <!-- Compact Overworld HUD -->
+      <header id="overworld-hud" class="hud-bar" hidden>
+        <div class="hud-group hud-left">
+          <span id="hud-zone" class="hud-pill hud-zone">Fazbear Hills</span>
+          <span id="hud-objective" class="hud-objective">Talk to Fredbear</span>
+        </div>
+        <div class="hud-group hud-right">
+          <span id="hud-clocks" class="hud-pill" title="Core Clocks recovered">Clocks 0/8</span>
+          <span id="hud-logs" class="hud-pill" title="Memory Logs decrypted">Logs 0/8</span>
+          <span id="hud-tokens" class="hud-pill hud-gold" title="Faz Tokens">0 T</span>
+          <button id="hud-party-btn" type="button" class="hud-btn" title="Party, Chips & Bytes (P)">Party</button>
+          <button id="hud-map-btn" type="button" class="hud-btn" title="World Map & Warp (M)">Map</button>
+          <button id="hud-save-btn" type="button" class="hud-btn" title="Save / Load">Save</button>
+          <button id="hud-mute-btn" type="button" class="hud-btn" aria-pressed="false" title="Toggle Sound">SFX</button>
+          <button id="hud-menu-btn" type="button" class="hud-btn" title="Pause Menu (Esc)">Menu</button>
+        </div>
+      </header>
+
+      <!-- Overworld Mini Party Strip -->
+      <div id="overworld-party-strip" class="party-strip" hidden aria-label="Active Party Status"></div>
+
+      <!-- Toast Notifications -->
+      <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+      <!-- Subtle Dialogue Box (Docked bottom over canvas) -->
+      <section id="dialogue-box" class="dialogue-box" hidden aria-label="Character Dialogue">
+        <div class="dialogue-portrait-wrap">
+          <canvas id="dialogue-portrait" width="84" height="84" aria-hidden="true"></canvas>
+        </div>
+        <div class="dialogue-body">
+          <div class="dialogue-header">
+            <span id="dialogue-speaker" class="dialogue-speaker">Fredbear</span>
+            <span id="dialogue-tag" class="dialogue-tag"></span>
+          </div>
+          <p id="dialogue-text" class="dialogue-text"></p>
+          <div class="dialogue-footer">
+            <div id="dialogue-choices" class="dialogue-choices"></div>
+            <button id="dialogue-next-btn" type="button" class="btn btn-small btn-primary">Next ▸</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Battle UI Panel (Bottom docked during battle) -->
+      <section id="battle-ui" class="battle-ui" hidden aria-label="Battle Commands">
+        <div id="battle-banner" class="battle-banner" aria-live="polite"></div>
+        <div class="battle-panel-grid">
+          <div id="battle-party-cards" class="battle-party-cards"></div>
+          <div id="battle-command-box" class="battle-command-box">
+            <div class="battle-cmd-head">
+              <span id="battle-active-name">Select Fighter</span>
+              <span id="battle-turn-hint" class="battle-turn-hint"></span>
+            </div>
+            <div id="battle-moves" class="battle-moves"></div>
+            <div class="battle-sub-actions">
+              <button id="battle-item-btn" type="button" class="btn btn-small btn-secondary">Item</button>
+              <button id="battle-guard-btn" type="button" class="btn btn-small btn-ghost">Guard</button>
+              <button id="battle-run-btn" type="button" class="btn btn-small btn-ghost">Run</button>
+            </div>
+          </div>
+        </div>
+        <div id="battle-items-drawer" class="battle-items-drawer" hidden></div>
+      </section>
+
+      <!-- Touch Controls for small viewports -->
+      <div id="touch-controls" class="touch-controls" hidden aria-label="Touch Controls">
+        <div class="dpad">
+          <button type="button" data-dir="up" aria-label="Move Up">▲</button>
+          <button type="button" data-dir="left" aria-label="Move Left">◀</button>
+          <button type="button" data-dir="down" aria-label="Move Down">▼</button>
+          <button type="button" data-dir="right" aria-label="Move Right">▶</button>
+        </div>
+        <button id="touch-interact" type="button" class="touch-action">ACT</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Party / Chips / Bytes / Inventory / Quests Dialog -->
+  <dialog id="party-dialog" class="game-dialog dialog-wide" aria-labelledby="party-dialog-title">
+    <div class="dialog-header">
+      <h1 id="party-dialog-title">Party & Loadout</h1>
+      <form method="dialog">
+        <button type="submit" value="close" class="btn btn-small btn-ghost" autofocus>Close</button>
+      </form>
+    </div>
+    <div class="tab-bar" role="tablist" aria-label="Party Menu Tabs">
+      <button type="button" class="tab-btn is-active" data-tab="roster" role="tab" aria-selected="true">Roster</button>
+      <button type="button" class="tab-btn" data-tab="chips" role="tab" aria-selected="false">Chips</button>
+      <button type="button" class="tab-btn" data-tab="bytes" role="tab" aria-selected="false">Bytes</button>
+      <button type="button" class="tab-btn" data-tab="items" role="tab" aria-selected="false">Items</button>
+      <button type="button" class="tab-btn" data-tab="logs" role="tab" aria-selected="false">Story & Logs</button>
+    </div>
+    <div id="party-dialog-content" class="dialog-scroll"></div>
+  </dialog>
+
+  <!-- Lolbit Shop Dialog -->
+  <dialog id="shop-dialog" class="game-dialog dialog-wide" aria-labelledby="shop-dialog-title">
+    <div class="dialog-header">
+      <div>
+        <h1 id="shop-dialog-title">Lolbit's Glitch Booth</h1>
+        <p id="shop-tokens-label" class="dialog-subtitle">Faz Tokens: 0</p>
+      </div>
+      <form method="dialog">
+        <button type="submit" value="close" class="btn btn-small btn-ghost" autofocus>Leave</button>
+      </form>
+    </div>
+    <div class="tab-bar" role="tablist" aria-label="Shop Categories">
+      <button type="button" class="tab-btn is-active" data-shop-tab="items" role="tab" aria-selected="true">Items</button>
+      <button type="button" class="tab-btn" data-shop-tab="bytes" role="tab" aria-selected="false">Bytes</button>
+      <button type="button" class="tab-btn" data-shop-tab="chips" role="tab" aria-selected="false">Chips</button>
+    </div>
+    <div id="shop-dialog-content" class="dialog-scroll"></div>
+  </dialog>
+
+  <!-- World Map & Warp Dialog -->
+  <dialog id="map-dialog" class="game-dialog dialog-wide" aria-labelledby="map-dialog-title">
+    <div class="dialog-header">
+      <h1 id="map-dialog-title">Animatronica World Map</h1>
+      <form method="dialog">
+        <button type="submit" value="close" class="btn btn-small btn-ghost" autofocus>Close</button>
+      </form>
+    </div>
+    <div id="map-dialog-content" class="dialog-scroll"></div>
+  </dialog>
+
+  <!-- Save / Load Dialog -->
+  <dialog id="save-dialog" class="game-dialog" aria-labelledby="save-dialog-title">
+    <div class="dialog-header">
+      <h1 id="save-dialog-title">Save & Load Slots</h1>
+      <form method="dialog">
+        <button type="submit" value="close" class="btn btn-small btn-ghost" autofocus>Close</button>
+      </form>
+    </div>
+    <div id="save-slots-content" class="dialog-scroll"></div>
+  </dialog>
+
+  <!-- Fishing Mini-Game Dialog -->
+  <dialog id="fishing-dialog" class="game-dialog" aria-labelledby="fishing-dialog-title">
+    <div class="dialog-header">
+      <div>
+        <h1 id="fishing-dialog-title">DeeDee's Fishing Pier</h1>
+        <p class="dialog-subtitle">Stop the cursor in the glowing target zone to reel in treasures!</p>
+      </div>
+      <form method="dialog">
+        <button type="submit" value="close" class="btn btn-small btn-ghost" autofocus>Leave</button>
+      </form>
+    </div>
+    <div class="fishing-body">
+      <canvas id="fishing-canvas" width="520" height="220" aria-label="Fishing mini-game"></canvas>
+      <div class="fishing-controls">
+        <button id="fishing-action-btn" type="button" class="btn btn-primary">Cast Line</button>
+        <span id="fishing-status" class="fishing-status">Cost: Free · Watch for the red glint!</span>
+      </div>
+      <p id="fishing-stats" class="dialog-subtitle"></p>
+    </div>
+  </dialog>
+
+  <!-- Pause Menu Dialog -->
+  <dialog id="pause-dialog" class="game-dialog" aria-labelledby="pause-dialog-title">
+    <div class="dialog-header">
+      <h1 id="pause-dialog-title">Game Menu</h1>
+      <form method="dialog">
+        <button type="submit" value="resume" class="btn btn-small btn-primary" autofocus>Resume</button>
+      </form>
+    </div>
+    <div class="pause-grid">
+      <button id="pause-party-btn" type="button" class="btn btn-secondary">Party & Loadout</button>
+      <button id="pause-map-btn" type="button" class="btn btn-secondary">World Map / Warp</button>
+      <button id="pause-save-btn" type="button" class="btn btn-secondary">Save / Load</button>
+      <button id="pause-heal-hint" type="button" class="btn btn-ghost">Controls & Tips</button>
+      <button id="pause-mute-btn" type="button" class="btn btn-ghost">Toggle Audio</button>
+      <button id="pause-title-btn" type="button" class="btn btn-danger">Return to Title</button>
+    </div>
+    <div id="pause-tips" class="tips-box" hidden>
+      <p><strong>Movement:</strong> WASD / Arrow keys, or click directly on the ground to walk there.</p>
+      <p><strong>Interact:</strong> Space / Enter / E (or click NPCs, chests, beacons, and terminals).</p>
+      <p><strong>Battle:</strong> Click moves or press 1, 2, 3. Click an enemy or use Left/Right to aim. Reserve allies earn 75% XP!</p>
+      <p><strong>Endings:</strong> Recover all 5 Clocks to fight NULL-BEAR. Decrypt 3+ Memory Logs for the <em>True Ending</em>, or catch the Red Pearl at Lilygear Lake to open the <em>Secret O.M.C. Ending</em> in the Deep Mine.</p>
+    </div>
+  </dialog>
+
+  <!-- Ending / Defeat Dialog -->
+  <dialog id="ending-dialog" class="game-dialog dialog-wide" aria-labelledby="ending-dialog-title">
+    <div class="dialog-header">
+      <h1 id="ending-dialog-title">Ending</h1>
+    </div>
+    <div id="ending-content" class="ending-content"></div>
+    <div class="ending-actions">
+      <button id="ending-continue-btn" type="button" class="btn btn-primary" autofocus>Keep Exploring</button>
+      <button id="ending-title-btn" type="button" class="btn btn-ghost">Title Screen</button>
+    </div>
+  </dialog>
+
+  <!-- Ordered classic scripts so double-clicking index.html works via file:// too -->
+  <script src="src/audio.js"></script>
+  <script src="src/data.js"></script>
+  <script src="src/sprites.js"></script>
+  <script src="src/maps.js"></script>
+  <script src="src/battle.js"></script>
+  <script src="src/ui.js"></script>
+  <script src="src/game.js"></script>
+</body>
+</html>

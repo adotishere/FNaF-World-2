@@ -1,0 +1,818 @@
+/* Complete ATB Battle Engine with Status Effects, Bytes, Chips, Boss Phases, Projectiles & VFX */
+(function () {
+  window.FW2 = window.FW2 || {};
+
+  const Battle = {
+    active: false,
+    allies: [],
+    enemies: [],
+    bytes: [],
+    selectedAlly: -1,
+    targetEnemy: 0,
+    bossMeta: null,
+    isBoss: false,
+    canRun: true,
+    itemsOpen: false,
+    autoGiftUsed: false,
+    banner: '',
+    bannerTimer: 0,
+    shake: 0,
+    hitstop: 0,
+    particles: [],
+    floats: [],
+    projectiles: [],
+    time: 0,
+    endingPhase: null,
+    endingTimer: 0,
+    onComplete: null,
+    phaseTriggered: {},
+
+    start(state, enemyIds, opts = {}, onComplete = null) {
+      const { CHARACTERS, ENEMIES, BYTES } = window.FW2.Data;
+      this.active = true;
+      this.time = 0;
+      this.particles = [];
+      this.floats = [];
+      this.projectiles = [];
+      this.itemsOpen = false;
+      this.endingPhase = null;
+      this.endingTimer = 0;
+      this.bossMeta = opts.bossMeta || null;
+      this.isBoss = !!opts.isBoss;
+      this.canRun = !this.isBoss;
+      this.autoGiftUsed = false;
+      this.phaseTriggered = {};
+      this.onComplete = onComplete;
+
+      const hasQuick = state.equippedChips.includes('quick_start');
+      const hasAutoShield = state.equippedChips.includes('auto_shield');
+      const hasAutoMimic = state.equippedChips.includes('auto_mimic');
+      const hasCursedPow = state.equippedChips.includes('cursed_power');
+
+      this.allies = state.activeParty.map((id, idx) => {
+        const base = CHARACTERS[id];
+        const st = state.roster[id];
+        const stats = window.FW2.getCharStats(id, state);
+        const startHp = st.hp > 0 ? st.hp : Math.max(1, Math.round(stats.maxHp * 0.25));
+        const initStatuses = {};
+        if (hasAutoShield) initStatuses.shield = 2;
+        if (hasAutoMimic) initStatuses.mimic = 2;
+        if (hasCursedPow) initStatuses.atkUp = 3;
+        return {
+          id, name: base.name, role: base.role, slot: idx,
+          maxHp: stats.maxHp, hp: Math.min(stats.maxHp, startHp),
+          atk: stats.atk, def: stats.def, spd: stats.spd,
+          atb: hasQuick ? 55 + Math.random() * 15 : 15 + Math.random() * 25,
+          guarding: false,
+          statuses: initStatuses,
+          flash: 0, lunge: 0,
+          moves: base.moves,
+          homeX: 255 - (idx % 2) * 64,
+          homeY: 160 + idx * 80
+        };
+      });
+
+      const hard = state.difficulty === 'hard';
+      const hpMult = hard ? 1.35 : 1;
+      const atkMult = hard ? 1.25 : 1;
+      this.enemies = enemyIds.map((eid, idx) => {
+        const e = ENEMIES[eid];
+        const count = enemyIds.length;
+        const gap = count >= 3 ? 96 : 112;
+        const spread = count === 1 ? 0 : (idx - (count - 1) / 2) * gap;
+        return {
+          ...e,
+          uid: eid + '_' + idx,
+          maxHp: Math.round(e.hp * hpMult),
+          hp: Math.round(e.hp * hpMult),
+          atk: Math.round(e.atk * atkMult),
+          atb: 10 + Math.random() * 28,
+          statuses: {},
+          flash: 0, lunge: 0,
+          phase2: false,
+          homeX: 695 + (idx % 2) * 58,
+          homeY: 255 + spread
+        };
+      });
+
+      const byteMult = state.equippedChips.includes('freddle_boost') ? 0.7 : 1;
+      const byteLevels = state.byteLevels || {};
+      this.bytes = state.equippedBytes
+        .filter(id => BYTES[id])
+        .map((id, idx) => {
+          const lvl = byteLevels[id] || 1;
+          const powScale = 1 + (lvl - 1) * 0.45;
+          const spdScale = Math.pow(0.88, lvl - 1);
+          return {
+            ...BYTES[id],
+            level: lvl,
+            power: Math.max(1, Math.round(BYTES[id].power * powScale)),
+            interval: BYTES[id].interval * byteMult * spdScale,
+            timer: (1.4 + idx * 0.9) * byteMult,
+            x: 102 + (idx % 2) * 32,
+            y: 160 + idx * 62
+          };
+        });
+
+      this.selectedAlly = -1;
+      this.targetEnemy = 0;
+      this.setBanner(this.isBoss ? `BOSS: ${this.enemies[0].name}!` : 'Battle Start!');
+      window.FW2.Audio.sfx('encounter');
+      window.FW2.Audio.playMusic(this.isBoss ? 'boss' : 'battle');
+      window.FW2.UI.showBattle(this, state);
+    },
+
+    setBanner(text, dur = 2.6) {
+      this.banner = text;
+      this.bannerTimer = dur;
+      const el = document.getElementById('battle-banner');
+      if (el) el.textContent = text;
+    },
+
+    spawnFloat(x, y, text, color = '#fff', size = 18) {
+      this.floats.push({ x, y, text, color, size, life: 1.05, vy: -46 });
+    },
+
+    spawnBurst(x, y, color = '#ffd45c', count = 14) {
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const spd = 60 + Math.random() * 140;
+        this.particles.push({
+          x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+          r: 2.5 + Math.random() * 3.5, color, life: 0.45 + Math.random() * 0.25
+        });
+      }
+    },
+
+    spawnProjectile(x1, y1, x2, y2, color) {
+      this.projectiles.push({ x1, y1, x2, y2, t: 0, dur: 0.22, color });
+    },
+
+    addStatus(unit, key, turns, isAlly, state) {
+      if (isAlly && (key === 'stun' || key === 'poison') && state && state.equippedChips.includes('glitch_guard')) {
+        this.spawnFloat(unit.homeX, unit.homeY - 34, 'BLOCKED!', '#5cf29b', 14);
+        return;
+      }
+      unit.statuses[key] = Math.max(unit.statuses[key] || 0, turns);
+    },
+
+    tickStatuses(unit, isAlly, state) {
+      if (unit.hp <= 0) return;
+      if (unit.statuses.regen) {
+        const h = Math.round(unit.maxHp * 0.12);
+        unit.hp = Math.min(unit.maxHp, unit.hp + h);
+        this.spawnFloat(unit.homeX, unit.homeY - 26, `+${h}`, '#5cf29b', 15);
+      }
+      if (isAlly && state.equippedChips.includes('medkit_os')) {
+        const h = Math.max(4, Math.round(unit.maxHp * 0.08));
+        unit.hp = Math.min(unit.maxHp, unit.hp + h);
+      }
+      if (unit.statuses.poison) {
+        const d = Math.max(6, Math.round(unit.maxHp * (unit.boss ? 0.045 : 0.09)));
+        unit.hp = Math.max(0, unit.hp - d);
+        unit.flash = 0.7;
+        this.spawnFloat(unit.homeX, unit.homeY - 28, `-${d} PSN`, '#b87cff', 15);
+        this.spawnBurst(unit.homeX, unit.homeY, '#b87cff', 8);
+      }
+      for (const k of Object.keys(unit.statuses)) {
+        if (k === 'mimic') continue; // consumed on attack
+        unit.statuses[k]--;
+        if (unit.statuses[k] <= 0) delete unit.statuses[k];
+      }
+    },
+
+    calcDamage(attacker, defender, power, opts = {}, state) {
+      let atk = attacker.atk * (attacker.statuses.atkUp ? 1.32 : 1) * (attacker.statuses.atkDown ? 0.74 : 1);
+      let def = opts.ignoreDef ? 0 : defender.def * (defender.statuses.defUp ? 1.32 : 1) * (defender.statuses.defDown ? 0.68 : 1);
+      const critBonus = (opts.critBonus || 0) + (opts.allyAttacking && state.equippedChips.includes('pizza_fury') ? 0.12 : 0);
+      const isCrit = Math.random() < (0.09 + critBonus);
+      let raw = (atk * 1.65 * power) - def * 0.48;
+      raw = Math.max(atk * 0.35 * power, raw);
+      raw *= 0.92 + Math.random() * 0.16;
+      if (opts.allyAttacking && state.equippedChips.includes('hyper_core')) raw *= 1.22;
+      if (!opts.allyAttacking && state.equippedChips.includes('endo_armor')) raw *= 0.78;
+      if (defender.guarding) raw *= 0.48;
+      if (defender.statuses.shield) { raw *= 0.58; }
+      if (isCrit) raw *= 1.55;
+      return { dmg: Math.max(1, Math.round(raw)), isCrit };
+    },
+
+    livingEnemies() {
+      return this.enemies.filter(e => e.hp > 0);
+    },
+
+    livingAllies() {
+      return this.allies.filter(a => a.hp > 0);
+    },
+
+    ensureValidTarget() {
+      if (this.enemies[this.targetEnemy] && this.enemies[this.targetEnemy].hp > 0) return;
+      const idx = this.enemies.findIndex(e => e.hp > 0);
+      this.targetEnemy = idx >= 0 ? idx : 0;
+    },
+
+    selectNextReadyAlly() {
+      if (this.selectedAlly >= 0 && this.allies[this.selectedAlly] && this.allies[this.selectedAlly].hp > 0 && this.allies[this.selectedAlly].atb >= 100) {
+        return;
+      }
+      const next = this.allies.findIndex(a => a.hp > 0 && a.atb >= 100 && !a.statuses.stun);
+      this.selectedAlly = next;
+    },
+
+    playerMove(moveIndex, state) {
+      if (!this.active || this.endingPhase) return;
+      const ally = this.allies[this.selectedAlly];
+      if (!ally || ally.hp <= 0 || ally.atb < 100) return;
+      const move = ally.moves[moveIndex];
+      if (!move) return;
+
+      this.itemsOpen = false;
+      ally.guarding = false;
+      this.ensureValidTarget();
+      ally.lunge = 26;
+      this.tickStatuses(ally, true, state);
+      if (ally.hp <= 0) {
+        this.checkEnd(state);
+        return;
+      }
+
+      const mimicActive = !!ally.statuses.mimic;
+      const colorMap = { red: '#ff5b6e', pink: '#ff6fb5', green: '#5cf29b', orange: '#ffa23a', purple: '#b87cff', cyan: '#5be0ff' };
+      const fxCol = colorMap[move.color] || '#fff';
+
+      if (move.kind === 'damage') {
+        const targets = move.target === 'allEnemies' ? this.livingEnemies() : [this.enemies[this.targetEnemy]];
+        const hits = (move.hits || 1) + (mimicActive ? 1 : 0);
+        if (mimicActive) delete ally.statuses.mimic;
+
+        this.setBanner(`${ally.name} uses ${move.name}${mimicActive ? ' (ECHO!)' : ''}!`);
+        for (const foe of targets) {
+          if (!foe || foe.hp <= 0) continue;
+          let total = 0;
+          let anyCrit = false;
+          for (let h = 0; h < hits; h++) {
+            const { dmg, isCrit } = this.calcDamage(ally, foe, move.power * (h > 0 && mimicActive ? 0.72 : 1), {
+              ignoreDef: move.ignoreDef, critBonus: move.critBonus, allyAttacking: true
+            }, state);
+            foe.hp = Math.max(0, foe.hp - dmg);
+            total += dmg;
+            if (isCrit) anyCrit = true;
+            this.spawnProjectile(ally.homeX + 18, ally.homeY, foe.homeX - 18, foe.homeY, fxCol);
+          }
+          foe.flash = 1;
+          this.shake = anyCrit ? 9 : 5;
+          this.hitstop = anyCrit ? 0.05 : 0.025;
+          this.spawnBurst(foe.homeX, foe.homeY, fxCol, anyCrit ? 22 : 12);
+          this.spawnFloat(foe.homeX + 42, foe.homeY - 8, anyCrit ? `CRIT ${total}!` : `${total}`, anyCrit ? '#ffd45c' : '#fff', anyCrit ? 22 : 19);
+          window.FW2.Audio.sfx(anyCrit ? 'crit' : (move.sfx || 'hit'));
+          if (move.status && foe.hp > 0) {
+            const chance = move.status === 'stun' ? (foe.boss ? 0.42 : 0.72) : 0.85;
+            if (Math.random() < chance) {
+              this.addStatus(foe, move.status, move.turns || 2, false, state);
+              this.spawnFloat(foe.homeX + 46, foe.homeY + 14, move.status.toUpperCase(), fxCol, 13);
+            }
+          }
+          this.checkBossPhase(foe);
+        }
+        if (move.recoil) {
+          const rec = Math.max(1, Math.round(ally.maxHp * move.recoil));
+          ally.hp = Math.max(1, ally.hp - rec);
+          this.spawnFloat(ally.homeX, ally.homeY - 24, `-${rec}`, '#ff8a96', 13);
+        }
+      } else if (move.kind === 'heal') {
+        const targets = move.target === 'allAllies'
+          ? this.livingAllies()
+          : [this.livingAllies().sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0]];
+        this.setBanner(`${ally.name} uses ${move.name}!`);
+        window.FW2.Audio.sfx('heal');
+        for (const t of targets) {
+          if (!t) continue;
+          const amt = Math.round(t.maxHp * move.power);
+          t.hp = Math.min(t.maxHp, t.hp + amt);
+          this.spawnBurst(t.homeX, t.homeY, '#ff6fb5', 12);
+          this.spawnFloat(t.homeX, t.homeY - 32, `+${amt}`, '#5cf29b', 18);
+        }
+      } else if (move.kind === 'reviveHeal') {
+        this.setBanner(`${ally.name} opens ${move.name}!`);
+        window.FW2.Audio.sfx('heal');
+        for (const t of this.allies) {
+          const amt = Math.round(t.maxHp * move.power);
+          const revived = t.hp <= 0;
+          t.hp = Math.min(t.maxHp, Math.max(0, t.hp) + amt);
+          this.spawnBurst(t.homeX, t.homeY, '#ffd45c', 12);
+          this.spawnFloat(t.homeX, t.homeY - 32, revived ? `REVIVE +${amt}` : `+${amt}`, revived ? '#ffd45c' : '#5cf29b', 16);
+        }
+      } else if (move.kind === 'buff') {
+        this.setBanner(`${ally.name} casts ${move.name}!`);
+        window.FW2.Audio.sfx('buff');
+        for (const t of this.livingAllies()) {
+          for (const b of move.buff) {
+            this.addStatus(t, b, move.turns || 3, true, state);
+          }
+          if (move.healPct) {
+            const h = Math.round(t.maxHp * move.healPct);
+            t.hp = Math.min(t.maxHp, t.hp + h);
+            this.spawnFloat(t.homeX, t.homeY - 26, `+${h}`, '#5cf29b', 16);
+          } else {
+            this.spawnFloat(t.homeX, t.homeY - 28, move.buff.join(' ').toUpperCase(), '#5cf29b', 13);
+          }
+          this.spawnBurst(t.homeX, t.homeY, '#5cf29b', 10);
+        }
+      } else if (move.kind === 'mystery') {
+        const roll = Math.random();
+        if (roll < 0.34) {
+          this.setBanner('Mystery Box: FULL PARTY SHIELD & HASTE!');
+          window.FW2.Audio.sfx('buff');
+          for (const t of this.livingAllies()) {
+            this.addStatus(t, 'shield', 3, true, state);
+            this.addStatus(t, 'spdUp', 3, true, state);
+            this.spawnFloat(t.homeX, t.homeY - 28, 'MIRACLE!', '#5be0ff', 15);
+          }
+        } else if (roll < 0.68) {
+          this.setBanner('Mystery Box: GLITCH LIGHTNING!');
+          window.FW2.Audio.sfx('crit');
+          for (const foe of this.livingEnemies()) {
+            const dmg = Math.round(ally.atk * 3.1);
+            foe.hp = Math.max(0, foe.hp - dmg);
+            foe.flash = 1;
+            this.spawnBurst(foe.homeX, foe.homeY, '#5be0ff', 18);
+            this.spawnFloat(foe.homeX, foe.homeY - 34, `${dmg}!`, '#5be0ff', 20);
+            this.checkBossPhase(foe);
+          }
+        } else {
+          this.setBanner('Mystery Box: GOLDEN HEAL!');
+          window.FW2.Audio.sfx('heal');
+          for (const t of this.allies) {
+            const h = Math.round(t.maxHp * 0.55);
+            t.hp = Math.min(t.maxHp, t.hp + h);
+            this.spawnFloat(t.homeX, t.homeY - 30, `+${h}`, '#ffd45c', 17);
+          }
+        }
+      }
+
+      ally.atb = 0;
+      this.selectedAlly = -1;
+      this.selectNextReadyAlly();
+      this.checkEnd(state);
+      window.FW2.UI.refreshBattle(this, state);
+    },
+
+    playerGuard(state) {
+      if (!this.active || this.endingPhase) return;
+      const ally = this.allies[this.selectedAlly];
+      if (!ally || ally.hp <= 0 || ally.atb < 100) return;
+      ally.guarding = true;
+      ally.atb = 40; // Fast recovery
+      const heal = Math.round(ally.maxHp * 0.1);
+      ally.hp = Math.min(ally.maxHp, ally.hp + heal);
+      this.spawnFloat(ally.homeX, ally.homeY - 28, `GUARD +${heal}`, '#5be0ff', 14);
+      this.setBanner(`${ally.name} guards tightly!`);
+      window.FW2.Audio.sfx('select');
+      this.selectedAlly = -1;
+      this.selectNextReadyAlly();
+      window.FW2.UI.refreshBattle(this, state);
+    },
+
+    useItem(itemId, state) {
+      const item = window.FW2.Data.ITEMS[itemId];
+      if (!item || (state.inventory[itemId] || 0) <= 0) return;
+      const ally = this.allies[this.selectedAlly];
+      if (!ally || ally.atb < 100) return;
+
+      state.inventory[itemId]--;
+      this.itemsOpen = false;
+      if (item.kind === 'heal' && item.target === 'ally') {
+        const target = this.livingAllies().sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0];
+        if (target) {
+          target.hp = Math.min(target.maxHp, target.hp + item.amount);
+          this.spawnFloat(target.homeX, target.homeY - 30, `+${item.amount}`, '#5cf29b', 18);
+          this.spawnBurst(target.homeX, target.homeY, '#5cf29b', 10);
+        }
+      } else if (item.kind === 'heal' && item.target === 'allAllies') {
+        for (const t of this.livingAllies()) {
+          t.hp = Math.min(t.maxHp, t.hp + item.amount);
+          this.spawnFloat(t.homeX, t.homeY - 30, `+${item.amount}`, '#5cf29b', 16);
+        }
+      } else if (item.kind === 'revive') {
+        const ko = this.allies.find(a => a.hp <= 0) || this.livingAllies().sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0];
+        if (ko) {
+          const amt = Math.round(ko.maxHp * item.amount);
+          ko.hp = Math.min(ko.maxHp, Math.max(ko.hp, 0) + amt);
+          this.spawnFloat(ko.homeX, ko.homeY - 30, `REVIVE +${amt}`, '#ffd45c', 17);
+        }
+      } else if (item.kind === 'buff') {
+        for (const t of this.livingAllies()) {
+          for (const b of item.buff) this.addStatus(t, b, item.turns || 3, true, state);
+          this.spawnFloat(t.homeX, t.homeY - 30, 'BOOST!', '#ffd45c', 15);
+        }
+      }
+      window.FW2.Audio.sfx('heal');
+      this.setBanner(`${ally.name} used ${item.name}!`);
+      ally.atb = 0;
+      this.selectedAlly = -1;
+      this.selectNextReadyAlly();
+      window.FW2.UI.refreshBattle(this, state);
+    },
+
+    tryRun(state) {
+      if (!this.canRun) {
+        this.setBanner("You can't flee from a boss battle!");
+        window.FW2.Audio.sfx('cancel');
+        return;
+      }
+      if (Math.random() < 0.8) {
+        this.setBanner('Got away safely!');
+        window.FW2.Audio.sfx('confirm');
+        this.endingPhase = 'fled';
+        this.endingTimer = 0.5;
+      } else {
+        this.setBanner("Couldn't escape!");
+        window.FW2.Audio.sfx('cancel');
+        if (this.selectedAlly >= 0 && this.allies[this.selectedAlly]) {
+          this.allies[this.selectedAlly].atb = 20;
+          this.selectedAlly = -1;
+        }
+      }
+      window.FW2.UI.refreshBattle(this, state);
+    },
+
+    checkBossPhase(foe) {
+      if (!foe.boss || foe.hp <= 0 || this.phaseTriggered[foe.uid]) return;
+      if (foe.hp <= foe.maxHp * 0.5) {
+        this.phaseTriggered[foe.uid] = true;
+        foe.phase2 = true;
+        foe.atk = Math.round(foe.atk * 1.18);
+        foe.spd = Math.round(foe.spd * 1.15);
+        this.shake = 12;
+        this.spawnBurst(foe.homeX, foe.homeY, '#ff3b6b', 28);
+        this.setBanner(foe.phaseLine || `${foe.name} enters Overdrive!`, 4.0);
+        window.FW2.Audio.sfx('glitch');
+      }
+    },
+
+    enemyAct(foe, state) {
+      if (foe.hp <= 0) return;
+      this.tickStatuses(foe, false, state);
+      if (foe.hp <= 0) {
+        this.checkEnd(state);
+        return;
+      }
+      if (foe.statuses.stun) {
+        this.spawnFloat(foe.homeX, foe.homeY - 34, 'STUNNED!', '#b87cff', 15);
+        foe.atb = 0;
+        return;
+      }
+      const alive = this.livingAllies();
+      if (!alive.length) return;
+      const move = foe.moves[Math.floor(Math.random() * foe.moves.length)];
+      foe.lunge = -26;
+      this.setBanner(`${foe.name} uses ${move.name}!`);
+
+      const targets = move.aoe ? alive : [alive[Math.floor(Math.random() * alive.length)]];
+      for (const ally of targets) {
+        const { dmg, isCrit } = this.calcDamage(foe, ally, move.power, { allyAttacking: false }, state);
+        ally.hp = Math.max(0, ally.hp - dmg);
+        ally.flash = 1;
+        this.spawnProjectile(foe.homeX - 20, foe.homeY, ally.homeX + 18, ally.homeY, '#ff5b6e');
+        this.spawnBurst(ally.homeX, ally.homeY, '#ff5b6e', 10);
+        this.spawnFloat(ally.homeX, ally.homeY - 32, isCrit ? `CRIT -${dmg}` : `-${dmg}`, '#ff6b7d', isCrit ? 20 : 17);
+        this.shake = Math.max(this.shake, foe.boss ? 8 : 5);
+        window.FW2.Audio.sfx(isCrit ? 'crit' : 'hit');
+
+        if (move.status && ally.hp > 0 && Math.random() < 0.45) {
+          this.addStatus(ally, move.status, 2, true, state);
+        }
+        // Counter-Pulse chip
+        if (state.equippedChips.includes('counter_pulse') && foe.hp > 0) {
+          const ref = Math.max(2, Math.round(dmg * 0.18));
+          foe.hp = Math.max(0, foe.hp - ref);
+          this.spawnFloat(foe.homeX, foe.homeY - 22, `-${ref}`, '#ffd45c', 12);
+        }
+        // Auto-Gift chip
+        if (ally.hp <= 0 && state.equippedChips.includes('auto_gift') && !this.autoGiftUsed) {
+          this.autoGiftUsed = true;
+          ally.hp = Math.round(ally.maxHp * 0.48);
+          this.spawnFloat(ally.homeX, ally.homeY - 46, 'AUTO-GIFT!', '#ffd45c', 15);
+          window.FW2.Audio.sfx('heal');
+        }
+      }
+      foe.atb = 0;
+      this.checkEnd(state);
+    },
+
+    tickBytes(dt, state) {
+      for (const b of this.bytes) {
+        b.timer -= dt;
+        if (b.timer > 0) continue;
+        b.timer = b.interval;
+        if (b.kind === 'dmg' || b.kind === 'slow') {
+          const foes = this.livingEnemies();
+          if (!foes.length) continue;
+          const foe = foes[Math.floor(Math.random() * foes.length)];
+          foe.hp = Math.max(0, foe.hp - b.power);
+          foe.flash = 0.65;
+          if (b.kind === 'slow') foe.atb = Math.max(0, foe.atb - 28);
+          this.spawnProjectile(b.x, b.y, foe.homeX, foe.homeY, b.color);
+          this.spawnFloat(foe.homeX, foe.homeY - 22, `${b.power}`, b.color, 13);
+          this.checkBossPhase(foe);
+          this.checkEnd(state);
+        } else if (b.kind === 'aoe') {
+          for (const foe of this.livingEnemies()) {
+            foe.hp = Math.max(0, foe.hp - b.power);
+            foe.flash = 0.6;
+            this.spawnProjectile(b.x, b.y, foe.homeX, foe.homeY, b.color);
+            this.spawnFloat(foe.homeX, foe.homeY - 22, `${b.power}`, b.color, 13);
+            this.checkBossPhase(foe);
+          }
+          this.checkEnd(state);
+        } else if (b.kind === 'heal') {
+          const low = this.livingAllies().sort((a, c) => (a.hp / a.maxHp) - (c.hp / c.maxHp))[0];
+          if (low && low.hp < low.maxHp) {
+            low.hp = Math.min(low.maxHp, low.hp + b.power);
+            this.spawnFloat(low.homeX, low.homeY - 24, `+${b.power}`, b.color, 14);
+          }
+        } else if (b.kind === 'healAll') {
+          for (const a of this.livingAllies()) {
+            if (a.hp < a.maxHp) {
+              a.hp = Math.min(a.maxHp, a.hp + b.power);
+              this.spawnFloat(a.homeX, a.homeY - 24, `+${b.power}`, b.color, 13);
+            }
+          }
+        } else if (b.kind === 'drain') {
+          const foes = this.livingEnemies();
+          if (foes.length) {
+            const foe = foes[Math.floor(Math.random() * foes.length)];
+            foe.hp = Math.max(0, foe.hp - b.power);
+            foe.flash = 0.6;
+            this.spawnProjectile(b.x, b.y, foe.homeX, foe.homeY, b.color);
+            this.spawnFloat(foe.homeX, foe.homeY - 22, `${b.power}`, b.color, 13);
+            const low = this.livingAllies().sort((a, c) => (a.hp / a.maxHp) - (c.hp / c.maxHp))[0];
+            if (low) {
+              const h = Math.round(b.power * 0.7);
+              low.hp = Math.min(low.maxHp, low.hp + h);
+              this.spawnFloat(low.homeX, low.homeY - 24, `+${h}`, '#5cf29b', 13);
+            }
+            this.checkBossPhase(foe);
+            this.checkEnd(state);
+          }
+        } else if (b.kind === 'shield') {
+          for (const a of this.livingAllies()) this.addStatus(a, 'shield', 2, true, state);
+          this.spawnFloat(220, 140, 'BYTE SHIELD', b.color, 12);
+        }
+      }
+    },
+
+    checkEnd(state) {
+      if (this.endingPhase) return;
+      if (this.livingEnemies().length === 0) {
+        this.endingPhase = 'win';
+        this.endingTimer = 1.15;
+        let xp = this.enemies.reduce((s, e) => s + (e.xp || 30), 0);
+        let tokens = this.enemies.reduce((s, e) => s + (e.tokens || 18), 0);
+        if (state.equippedChips.includes('lucky_coin')) {
+          xp = Math.round(xp * 1.45);
+          tokens = Math.round(tokens * 1.45);
+        }
+        if (state.difficulty === 'hard') {
+          xp = Math.round(xp * 1.5);
+          tokens = Math.round(tokens * 1.5);
+        }
+        state.battlesWon = (state.battlesWon || 0) + 1;
+        state.seenEnemies = state.seenEnemies || [];
+        for (const e of this.enemies) {
+          if (!state.seenEnemies.includes(e.id)) state.seenEnemies.push(e.id);
+        }
+        state.tokens += tokens;
+        const leveled = [];
+        for (const id of state.unlockedChars) {
+          const isActive = state.activeParty.includes(id);
+          const gain = isActive ? xp : Math.round(xp * 0.75);
+          if (window.FW2.awardXp(id, gain, state)) leveled.push(window.FW2.Data.CHARACTERS[id].name);
+        }
+        // Sync back HP (keep minimum 1 if won so exploration stays smooth)
+        for (const a of this.allies) {
+          state.roster[a.id].hp = Math.max(1, a.hp);
+        }
+        this.setBanner(
+          `VICTORY! +${xp} XP · +${tokens} T${leveled.length ? ` · LEVEL UP: ${leveled.join(', ')}!` : ''}`,
+          4.0
+        );
+        window.FW2.Audio.sfx(leveled.length ? 'levelup' : 'victory');
+      } else if (this.livingAllies().length === 0) {
+        this.endingPhase = 'lose';
+        this.endingTimer = 1.4;
+        this.setBanner('Your party was overwhelmed... retreating to safety!', 3.0);
+        window.FW2.Audio.sfx('defeat');
+      }
+    },
+
+    update(dt, state) {
+      if (!this.active) return;
+      this.time += dt;
+      if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 28);
+      if (this.hitstop > 0) { this.hitstop -= dt; return; }
+
+      for (const p of this.particles) {
+        p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.94; p.vy *= 0.94; p.life -= dt;
+      }
+      this.particles = this.particles.filter(p => p.life > 0);
+      for (const f of this.floats) {
+        f.y += f.vy * dt; f.vy *= 0.92; f.life -= dt;
+      }
+      this.floats = this.floats.filter(f => f.life > 0);
+      for (const pr of this.projectiles) pr.t += dt;
+      this.projectiles = this.projectiles.filter(pr => pr.t < pr.dur);
+
+      for (const a of this.allies) {
+        a.flash = Math.max(0, a.flash - dt * 4);
+        a.lunge *= 0.82;
+      }
+      for (const e of this.enemies) {
+        e.flash = Math.max(0, e.flash - dt * 4);
+        e.lunge *= 0.82;
+      }
+
+      if (this.endingPhase) {
+        this.endingTimer -= dt;
+        if (this.endingTimer <= 0) {
+          this.active = false;
+          const result = this.endingPhase;
+          const meta = this.bossMeta;
+          window.FW2.UI.hideBattle();
+          if (this.onComplete) this.onComplete(result, meta);
+        }
+        return;
+      }
+
+      // Pause ATB softly while player is picking a move/item (classic Wait mode — super playable!)
+      const waitingOnPlayer = this.selectedAlly >= 0 && this.allies[this.selectedAlly] && this.allies[this.selectedAlly].atb >= 100 && this.allies[this.selectedAlly].hp > 0;
+      if (!waitingOnPlayer) {
+        for (const a of this.allies) {
+          if (a.hp <= 0) continue;
+          const speedMult = a.statuses.spdUp ? 1.45 : 1;
+          a.atb = Math.min(100, a.atb + (14 + a.spd * 1.15) * speedMult * dt);
+        }
+        for (const e of this.enemies) {
+          if (e.hp <= 0) continue;
+          const speedMult = e.statuses.spdDown ? 0.65 : 1;
+          e.atb = Math.min(100, e.atb + (12 + e.spd * 0.92) * speedMult * dt);
+          if (e.atb >= 100) {
+            this.enemyAct(e, state);
+            if (this.endingPhase) return;
+          }
+        }
+        this.tickBytes(dt, state);
+        this.selectNextReadyAlly();
+      }
+      window.FW2.UI.refreshBattle(this, state);
+    },
+
+    render(ctx, width, height, biome) {
+      const { drawHero, drawEnemy, drawByte } = window.FW2.Sprites;
+      ctx.save();
+      if (this.shake > 0) {
+        ctx.translate((Math.random() - 0.5) * this.shake * 2, (Math.random() - 0.5) * this.shake * 2);
+      }
+
+      // Use painted biome backdrop JPG first, fallback to procedural gradient!
+      if (!window.FW2.Sprites.drawBackdrop(ctx, biome, width, height)) {
+        const palettes = {
+          hills: ['#3ca8ff', '#62d1ff', '#45b84b'],
+          woods: ['#142e28', '#205232', '#2f6e3c'],
+          subtunnel: ['#041208', '#082814', '#0e3d1e'],
+          dusting: ['#3e6e9e', '#8ec5eb', '#e6f5ff'],
+          lake: ['#1c527a', '#2ca0bf', '#35a67f'],
+          redlake: ['#1f0308', '#4f0915', '#871326'],
+          funhouse: ['#2b134f', '#6b2896', '#b83c99'],
+          circus: ['#1e0e3d', '#4c1e75', '#d9488c'],
+          yard: ['#18122b', '#30224d', '#4a3569'],
+          mine: ['#0c152b', '#1b2d52', '#2a4475'],
+          flipside: ['#080412', '#1c0e36', '#33124d'],
+          geist: ['#1a0826', '#4d1966', '#2b1038']
+        };
+        const pal = palettes[biome] || palettes.hills;
+        const sky = ctx.createLinearGradient(0, 0, 0, height);
+        sky.addColorStop(0, pal[0]);
+        sky.addColorStop(0.52, pal[1]);
+        sky.addColorStop(1, pal[2]);
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      // Battle arena glow platform
+      ctx.fillStyle = 'rgba(0,0,0,0.24)';
+      ctx.beginPath(); ctx.ellipse(235, 340, 175, 110, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(715, 305, 185, 120, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Bytes hovering behind party
+      for (const b of this.bytes) {
+        drawByte(ctx, b, b.x, b.y, this.time);
+      }
+
+      // Allies
+      for (const a of this.allies) {
+        if (a.hp <= 0) ctx.globalAlpha = 0.25;
+        if (a.slot === this.selectedAlly) {
+          ctx.save();
+          ctx.strokeStyle = '#ffd45c';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.ellipse(a.homeX + a.lunge, a.homeY + 18, 28, 11, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+        drawHero(ctx, a.id, a.homeX + a.lunge, a.homeY, 46, {
+          time: this.time + a.slot * 0.5,
+          facing: 1,
+          flash: a.flash,
+          glow: a.statuses.shield ? '#5cf29b' : a.statuses.mimic ? '#5be0ff' : null
+        });
+        ctx.globalAlpha = 1;
+      }
+
+      // Enemies
+      this.enemies.forEach((e, idx) => {
+        if (e.hp <= 0) return;
+        const x = e.homeX + e.lunge;
+        const y = e.homeY;
+        if (idx === this.targetEnemy) {
+          ctx.save();
+          ctx.strokeStyle = '#ff5b6e';
+          ctx.lineWidth = 3;
+          const pulse = Math.sin(this.time * 8) * 3;
+          ctx.beginPath(); ctx.ellipse(x, y + (e.boss ? 42 : 24), (e.boss ? 58 : 34) + pulse, 14, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#ffd45c';
+          ctx.beginPath(); ctx.moveTo(x, y - (e.boss ? 84 : 64)); ctx.lineTo(x - 7, y - (e.boss ? 96 : 76)); ctx.lineTo(x + 7, y - (e.boss ? 96 : 76)); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
+        drawEnemy(ctx, e, x, y, e.boss ? 62 : 52, { time: this.time, flash: e.flash, phase2: e.phase2 });
+
+        // Enemy HP Bar
+        const bw = e.boss ? 150 : 88;
+        const bx = x - bw / 2;
+        const by = y - (e.boss ? 66 : 44);
+        ctx.fillStyle = 'rgba(0,0,0,0.72)';
+        ctx.fillRect(bx - 1, by - 1, bw + 2, 10);
+        const pct = Math.max(0, e.hp / e.maxHp);
+        ctx.fillStyle = e.phase2 ? '#ff3b6b' : '#ff6b6b';
+        ctx.fillRect(bx, by, bw * pct, 8);
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 12px ui-monospace, monospace';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+        ctx.lineWidth = 3;
+        ctx.strokeText(`${e.name} ${e.hp}/${e.maxHp}`, x, by - 5);
+        ctx.fillText(`${e.name} ${e.hp}/${e.maxHp}`, x, by - 5);
+      });
+
+      // Projectiles
+      for (const pr of this.projectiles) {
+        const k = pr.t / pr.dur;
+        const x = pr.x1 + (pr.x2 - pr.x1) * k;
+        const y = pr.y1 + (pr.y2 - pr.y1) * k - Math.sin(k * Math.PI) * 28;
+        ctx.fillStyle = pr.color;
+        ctx.shadowColor = pr.color;
+        ctx.shadowBlur = 12;
+        ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+
+      // Particles
+      for (const p of this.particles) {
+        ctx.globalAlpha = Math.max(0, p.life * 2);
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Floating numbers
+      for (const f of this.floats) {
+        ctx.globalAlpha = Math.min(1, f.life * 1.6);
+        ctx.font = `900 ${f.size}px "Segoe UI", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+        ctx.strokeText(f.text, f.x, f.y);
+        ctx.fillStyle = f.color;
+        ctx.fillText(f.text, f.x, f.y);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+    },
+
+    handleCanvasClick(px, py) {
+      if (!this.active) return;
+      for (let i = 0; i < this.enemies.length; i++) {
+        const e = this.enemies[i];
+        if (e.hp <= 0) continue;
+        const r = e.boss ? 68 : 48;
+        if (Math.hypot(px - e.homeX, py - e.homeY) < r) {
+          this.targetEnemy = i;
+          window.FW2.Audio.sfx('select');
+          return;
+        }
+      }
+    }
+  };
+
+  window.FW2.Battle = Battle;
+})();

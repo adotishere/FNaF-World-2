@@ -109,8 +109,6 @@
       this.allies = state.activeParty.map((id, idx) => this.buildAlly(id, idx, state));
 
       const hard = state.difficulty === 'hard';
-      const hpMult = hard ? 1.35 : 1;
-      const atkMult = hard ? 1.25 : 1;
       this.enemies = enemyIds.map((eid, idx) => {
         const ch = window.FW2.Data.CHARACTERS[eid];
         const e = ENEMIES[eid] || (opts.isChallenger && ch ? {
@@ -122,6 +120,11 @@
           moves: [{ name: ch.moves[0].name, power: 1.12 }, { name: ch.moves[1].name, power: 0.85, aoe: true }],
           phaseLine: `${ch.name}: "You're tough! Let's go all out!"`
         } : ENEMIES.gear_rat);
+        const isBoss = !!e.boss;
+        const hpMult = hard ? (isBoss ? 2.15 : 1.85) : 1;
+        const atkMult = hard ? (isBoss ? 1.8 : 1.65) : 1;
+        const defMult = hard ? (isBoss ? 1.35 : 1.3) : 1;
+        const spdMult = hard ? (isBoss ? 1.3 : 1.25) : 1;
         const count = enemyIds.length;
         const gap = count >= 3 ? 96 : 112;
         const spread = count === 1 ? 0 : (idx - (count - 1) / 2) * gap;
@@ -131,7 +134,9 @@
           maxHp: Math.round(e.hp * hpMult),
           hp: Math.round(e.hp * hpMult),
           atk: Math.round(e.atk * atkMult),
-          atb: 10 + Math.random() * 28,
+          def: Math.round((e.def || 10) * defMult),
+          spd: Math.round((e.spd || 15) * spdMult),
+          atb: hard ? 28 + Math.random() * 34 : 10 + Math.random() * 28,
           statuses: {},
           flash: 0, lunge: 0,
           phase2: false,
@@ -161,7 +166,8 @@
 
       this.selectedAlly = -1;
       this.targetEnemy = 0;
-      this.setBanner(this.isBoss ? `BOSS: ${this.enemies[0].name}!` : 'Battle Start!');
+      const hardBadge = hard ? ' [★ HARD]' : '';
+      this.setBanner(this.isBoss ? `BOSS: ${this.enemies[0].name}!${hardBadge}` : `Battle Start!${hardBadge}`);
       window.FW2.Audio.sfx('encounter');
       window.FW2.Audio.playMusic(this.isBoss ? 'boss' : 'battle');
       window.FW2.UI.showBattle(this, state);
@@ -232,7 +238,8 @@
       let def = opts.ignoreDef ? 0 : defender.def * (defender.statuses.defUp ? 1.32 : 1) * (defender.statuses.defDown ? 0.68 : 1);
       const skills = state.skills || [];
       const critBonus = (opts.critBonus || 0) + (opts.allyAttacking && state.equippedChips.includes('pizza_fury') ? 0.12 : 0) + (opts.allyAttacking && skills.includes('atk2') ? 0.08 : 0) + (opts.allyAttacking && skills.includes('flp4') ? 0.12 : 0);
-      const isCrit = Math.random() < (0.09 + critBonus);
+      const baseCrit = (!opts.allyAttacking && state.difficulty === 'hard') ? 0.18 : 0.09;
+      const isCrit = Math.random() < (baseCrit + critBonus);
       let raw = (atk * 1.65 * power) - def * 0.48;
       raw = Math.max(atk * 0.35 * power, raw);
       raw *= 0.92 + Math.random() * 0.16;
@@ -320,7 +327,7 @@
               this.spawnFloat(foe.homeX + 46, foe.homeY + 14, move.status.toUpperCase(), fxCol, 13);
             }
           }
-          this.checkBossPhase(foe);
+          this.checkBossPhase(foe, state);
         }
         if (move.recoil) {
           const rec = Math.max(1, Math.round(ally.maxHp * move.recoil));
@@ -385,7 +392,7 @@
             foe.flash = 1;
             this.spawnBurst(foe.homeX, foe.homeY, '#5be0ff', 18);
             this.spawnFloat(foe.homeX, foe.homeY - 34, `${dmg}!`, '#5be0ff', 20);
-            this.checkBossPhase(foe);
+            this.checkBossPhase(foe, state);
           }
         } else {
           this.setBanner('Mystery Box: GOLDEN HEAL!');
@@ -468,7 +475,8 @@
         window.FW2.Audio.sfx('cancel');
         return;
       }
-      if (Math.random() < 0.8) {
+      const fleeChance = state.difficulty === 'hard' ? 0.45 : 0.8;
+      if (Math.random() < fleeChance) {
         this.setBanner('Got away safely!');
         window.FW2.Audio.sfx('confirm');
         this.endingPhase = 'fled';
@@ -484,15 +492,31 @@
       window.FW2.UI.refreshBattle(this, state);
     },
 
-    checkBossPhase(foe) {
+    checkBossPhase(foe, state) {
       if (!foe.boss || foe.hp <= 0 || this.phaseTriggered[foe.uid]) return;
-      if (foe.hp <= foe.maxHp * 0.5) {
+      const hard = state && state.difficulty === 'hard';
+      const threshold = hard ? 0.6 : 0.5;
+      if (foe.hp <= foe.maxHp * threshold) {
         this.phaseTriggered[foe.uid] = true;
         foe.phase2 = true;
-        foe.atk = Math.round(foe.atk * 1.18);
-        foe.spd = Math.round(foe.spd * 1.15);
-        this.shake = 12;
-        this.spawnBurst(foe.homeX, foe.homeY, '#ff3b6b', 28);
+        foe.atk = Math.round(foe.atk * (hard ? 1.28 : 1.18));
+        foe.spd = Math.round(foe.spd * (hard ? 1.22 : 1.15));
+        if (hard) {
+          const heal = Math.round(foe.maxHp * 0.12);
+          foe.hp = Math.min(foe.maxHp, foe.hp + heal);
+          this.spawnFloat(foe.homeX + 42, foe.homeY - 26, `OVERDRIVE +${heal}`, '#ff5b6e', 16);
+          // Instant Hard Mode Phase 2 shockwave!
+          for (const ally of this.livingAllies()) {
+            const { dmg } = this.calcDamage(foe, ally, 0.72, { allyAttacking: false }, state);
+            ally.hp = Math.max(0, ally.hp - dmg);
+            ally.flash = 1;
+            this.addStatus(ally, 'defDown', 2, true, state);
+            this.spawnFloat(ally.homeX, ally.homeY - 28, `-${dmg}`, '#ff3b6b', 16);
+          }
+          this.checkEnd(state);
+        }
+        this.shake = hard ? 16 : 12;
+        this.spawnBurst(foe.homeX, foe.homeY, '#ff3b6b', hard ? 34 : 28);
         this.setBanner(foe.phaseLine || `${foe.name} enters Overdrive!`, 4.0);
         window.FW2.Audio.sfx('glitch');
       }
@@ -527,7 +551,8 @@
         this.shake = Math.max(this.shake, foe.boss ? 8 : 5);
         window.FW2.Audio.sfx(isCrit ? 'crit' : 'hit');
 
-        if (move.status && ally.hp > 0 && Math.random() < 0.45) {
+        const stChance = state.difficulty === 'hard' ? 0.72 : 0.45;
+        if (move.status && ally.hp > 0 && Math.random() < stChance) {
           this.addStatus(ally, move.status, 2, true, state);
         }
         // Counter-Pulse chip
@@ -544,7 +569,7 @@
           window.FW2.Audio.sfx('heal');
         }
       }
-      foe.atb = 0;
+      foe.atb = (state.difficulty === 'hard' && foe.boss && foe.phase2 && Math.random() < 0.3) ? 68 : 0;
       this.checkEnd(state);
     },
 
@@ -562,7 +587,7 @@
           if (b.kind === 'slow') foe.atb = Math.max(0, foe.atb - 28);
           this.spawnProjectile(b.x, b.y, foe.homeX, foe.homeY, b.color);
           this.spawnFloat(foe.homeX, foe.homeY - 22, `${b.power}`, b.color, 13);
-          this.checkBossPhase(foe);
+          this.checkBossPhase(foe, state);
           this.checkEnd(state);
         } else if (b.kind === 'aoe') {
           for (const foe of this.livingEnemies()) {
@@ -570,7 +595,7 @@
             foe.flash = 0.6;
             this.spawnProjectile(b.x, b.y, foe.homeX, foe.homeY, b.color);
             this.spawnFloat(foe.homeX, foe.homeY - 22, `${b.power}`, b.color, 13);
-            this.checkBossPhase(foe);
+            this.checkBossPhase(foe, state);
           }
           this.checkEnd(state);
         } else if (b.kind === 'heal') {
@@ -600,7 +625,7 @@
               low.hp = Math.min(low.maxHp, low.hp + h);
               this.spawnFloat(low.homeX, low.homeY - 24, `+${h}`, '#5cf29b', 13);
             }
-            this.checkBossPhase(foe);
+            this.checkBossPhase(foe, state);
             this.checkEnd(state);
           }
         } else if (b.kind === 'shield') {
@@ -626,8 +651,8 @@
           tokens = Math.round(tokens * 1.25);
         }
         if (state.difficulty === 'hard') {
-          xp = Math.round(xp * 1.5);
-          tokens = Math.round(tokens * 1.5);
+          xp = Math.round(xp * 2.0);
+          tokens = Math.round(tokens * 2.0);
         }
         state.battlesWon = (state.battlesWon || 0) + 1;
         state.seenEnemies = state.seenEnemies || [];
@@ -706,9 +731,10 @@
           const speedMult = a.statuses.spdUp ? 1.45 : 1;
           a.atb = Math.min(100, a.atb + (14 + a.spd * 1.15) * speedMult * dt);
         }
+        const hardAtbMult = state.difficulty === 'hard' ? 1.28 : 1;
         for (const e of this.enemies) {
           if (e.hp <= 0) continue;
-          const speedMult = e.statuses.spdDown ? 0.65 : 1;
+          const speedMult = (e.statuses.spdDown ? 0.65 : 1) * hardAtbMult;
           e.atb = Math.min(100, e.atb + (14 + e.spd * 1.05) * speedMult * dt);
           if (e.atb >= 100) {
             this.enemyAct(e, state);

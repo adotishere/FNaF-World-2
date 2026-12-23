@@ -292,6 +292,128 @@ html, body {
   color: #ffadb7;
 }
 
+.hud-store {
+  border-color: rgba(255, 212, 92, 0.72);
+  color: var(--accent-gold);
+}
+
+/* Visual Connected Node-and-Branch Skill Tree */
+.skill-tree-stage {
+  position: relative;
+  width: 100%;
+  min-height: 410px;
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 10%, rgba(91, 224, 255, 0.14), rgba(10, 14, 30, 0.94));
+  border: 1px solid rgba(91, 224, 255, 0.35);
+  overflow: hidden;
+}
+
+.skill-tree-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.skill-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 86px;
+  padding: 6px 4px;
+  border-radius: 12px;
+  background: #182042;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  color: var(--text-main);
+  font: 800 0.67rem/1.15 var(--font-ui);
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.skill-node:hover {
+  transform: translate(-50%, -50%) scale(1.06);
+}
+
+.skill-node.is-root {
+  width: 124px;
+  border-color: var(--accent-gold);
+  background: linear-gradient(135deg, #32245e, #182042);
+  box-shadow: 0 0 18px rgba(255, 212, 92, 0.35);
+  cursor: default;
+}
+
+.skill-node.is-unlocked {
+  background: linear-gradient(180deg, rgba(46, 128, 92, 0.92), rgba(18, 62, 48, 0.95));
+  box-shadow: 0 0 16px rgba(92, 242, 155, 0.45);
+}
+
+.skill-node.is-available {
+  box-shadow: 0 0 16px rgba(255, 212, 92, 0.55);
+  border-color: var(--accent-gold) !important;
+}
+
+.skill-node.is-locked {
+  opacity: 0.5;
+  filter: grayscale(0.5);
+}
+
+.skill-node.is-selected {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+.skill-inspector {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(18, 24, 52, 0.95);
+  border: 1px solid rgba(91, 224, 255, 0.4);
+}
+
+/* Fake Parody Ad & Store & Cheat */
+.ad-body {
+  padding: 20px;
+  border-radius: 14px;
+  text-align: center;
+  background: linear-gradient(135deg, #361354, #871c52, #23144d);
+  border: 2px solid var(--accent-gold);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ad-headline {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 900;
+  color: var(--accent-gold);
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.65);
+}
+
+.cheat-lock-view {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+}
+
+.cheat-input {
+  flex: 1;
+  min-width: 180px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(91, 224, 255, 0.5);
+  background: #0b1024;
+  color: var(--text-main);
+  font: 700 0.9rem var(--font-mono);
+}
+
 /* Overworld Party Strip */
 .party-strip {
   position: absolute;
@@ -805,6 +927,7 @@ dialog::backdrop {
   background: rgba(91, 224, 255, 0.2);
   color: var(--accent-cyan);
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .badge.gold { background: rgba(255, 212, 92, 0.22); color: var(--accent-gold); }

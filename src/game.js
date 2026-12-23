@@ -6,7 +6,7 @@
   const { TILE, COLS, ROWS } = window.FW2.Maps;
 
   function xpNeeded(level) {
-    return 70 + (level - 1) * 58;
+    return 120 + (level - 1) * 95;
   }
 
   function getCharStats(id, state) {
@@ -83,7 +83,8 @@
       arcadeBest: 0,
       skills: [],
       skillPoints: 2,
-      eventTheme: 'both'
+      eventTheme: 'both',
+      noAds: false
     };
   }
 
@@ -106,6 +107,7 @@
     s.skills = s.skills || [];
     if (s.skillPoints === undefined) s.skillPoints = 2;
     s.eventTheme = s.eventTheme || 'both';
+    s.noAds = !!s.noAds;
     return s;
   }
 
@@ -173,6 +175,7 @@
           if (key === ' ' || key === 'enter' || key === 'e') this.tryInteract();
           else if (key === 'p') window.FW2.UI.openPartyDialog('roster');
           else if (key === 'm') window.FW2.UI.openMapDialog();
+          else if (key === 'f9') { e.preventDefault(); window.FW2.UI.openCheatDialog(); }
           else if (key === 'escape') window.FW2.UI.openPauseDialog();
         }
       });
@@ -431,6 +434,12 @@
       if ((s.inventory.red_pearl || 0) > 0) this.unlockAchievement('pearl');
       if (s.endingsSeen.includes('true')) this.unlockAchievement('ending_true');
       if (s.endingsSeen.includes('secret')) this.unlockAchievement('ending_secret');
+      if (window.FW2.Endings) {
+        const newly = window.FW2.Endings.evaluate(s);
+        newly.forEach(en => {
+          window.FW2.UI.toast(`Ending #${en.num}: ${en.title}!`, 'gold');
+        });
+      }
     },
 
     startColiseumWave(waveIdx = 0) {
@@ -759,8 +768,9 @@
         if (bossMeta && !bossMeta.challengerId) {
           if (!this.state.defeatedBosses.includes(bossMeta.id)) {
             this.state.defeatedBosses.push(bossMeta.id);
-            this.state.skillPoints = (this.state.skillPoints || 0) + 1;
-            window.FW2.UI.toast('Boss Bonus: +1 Skill Point!', 'pink');
+            const bonusSp = this.state.difficulty === 'hard' ? 2 : 1;
+            this.state.skillPoints = (this.state.skillPoints || 0) + bonusSp;
+            window.FW2.UI.toast(`Boss Bonus: +${bonusSp} Skill Point${bonusSp > 1 ? 's' : ''}!`, 'pink');
           }
           if (bossMeta.seasonal === 'halloween') {
             this.state.inventory.pumpkin_crown = 1;
@@ -803,6 +813,10 @@
       window.FW2.UI.setScreen('overworld');
       window.FW2.UI.updateHUD(this.state, mapDef);
       window.FW2.Audio.playMusic(mapDef.music);
+      // 5-second unskippable parody ad after every 2nd normal battle win (unless removed in Fake Store!)
+      if (result === 'win' && !bossMeta && !this.state.noAds && (this.state.battlesWon % 2) === 0 && !window.FW2.UI.isDialogueOpen()) {
+        window.FW2.UI.showParodyAd();
+      }
     },
 
     afterEndingContinue() {
@@ -930,20 +944,23 @@
           } else if (ch === 'T') {
             ctx.fillStyle = mapDef.bg;
             ctx.fillRect(x, y, TILE, TILE);
-            ctx.fillStyle = mapDef.wall;
-            ctx.beginPath(); ctx.arc(x + 20, y + 18, 17, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = mapDef.accent;
-            ctx.globalAlpha = 0.25;
-            ctx.beginPath(); ctx.arc(x + 15, y + 13, 8, 0, Math.PI * 2); ctx.fill();
-            ctx.globalAlpha = 1;
+            const bProp = mapDef.biome === 'woods' ? 'bush_woods' : mapDef.biome === 'lake' ? 'bush_lake' : 'bush_hills';
+            if (!window.FW2.Sprites.drawProp(ctx, bProp, x + 20, y + 18, 46, 46)) {
+              ctx.fillStyle = mapDef.wall;
+              ctx.beginPath(); ctx.arc(x + 20, y + 18, 17, 0, Math.PI * 2); ctx.fill();
+            }
           } else if (ch === 'R') {
             ctx.fillStyle = mapDef.bg;
             ctx.fillRect(x, y, TILE, TILE);
-            ctx.fillStyle = mapDef.wall;
-            ctx.beginPath(); ctx.roundRect(x + 2, y + 3, TILE - 4, TILE - 6, 8); ctx.fill();
-            ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-            ctx.lineWidth = 1.5;
-            ctx.strokeRect(x + 5, y + 6, TILE - 10, TILE - 12);
+            const rProp = mapDef.biome === 'dusting' ? 'rock_snow'
+              : mapDef.biome === 'christmas' ? 'rock_christmas'
+              : mapDef.biome === 'halloween' ? 'rock_halloween'
+              : (mapDef.biome === 'mine' || mapDef.biome === 'subtunnel') ? 'rock_mine'
+              : 'rock_dark';
+            if (!window.FW2.Sprites.drawProp(ctx, rProp, x + 20, y + 20, 44, 44)) {
+              ctx.fillStyle = mapDef.wall;
+              ctx.beginPath(); ctx.roundRect(x + 2, y + 3, TILE - 4, TILE - 6, 8); ctx.fill();
+            }
           } else {
             ctx.fillStyle = mapDef.bg;
             ctx.fillRect(x, y, TILE, TILE);

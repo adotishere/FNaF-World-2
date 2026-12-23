@@ -26,6 +26,8 @@
             <button id="btn-load-slot" type="button" class="btn btn-ghost">Load Save</button>
             <button id="btn-title-mode" type="button" class="btn btn-ghost" aria-pressed="false">Mode: Normal</button>
             <button id="btn-title-mute" type="button" class="btn btn-ghost" aria-pressed="false">Sound: On</button>
+            <a href="home.html" class="btn btn-ghost">Home Hub</a>
+            <a href="wiki.html" class="btn btn-secondary">Wiki</a>
           </div>
           <p class="title-hint">WASD / Arrows to move · Space / E / Click to interact · P Party · M Map · Esc Menu</p>
         </div>
@@ -41,7 +43,8 @@
           <span id="hud-clocks" class="hud-pill" title="Core Clocks recovered">Clocks 0/8</span>
           <span id="hud-logs" class="hud-pill" title="Memory Logs decrypted">Logs 0/8</span>
           <span id="hud-tokens" class="hud-pill hud-gold" title="Faz Tokens">0 T</span>
-          <button id="hud-party-btn" type="button" class="hud-btn" title="Party, Chips & Bytes (P)">Party</button>
+          <button id="hud-party-btn" type="button" class="hud-btn" title="Party, Skill Tree, Chips & Bytes (P)">Party</button>
+          <button id="hud-store-btn" type="button" class="hud-btn hud-store" title="Fake Parody Microtransactions Store">Store</button>
           <button id="hud-map-btn" type="button" class="hud-btn" title="World Map & Warp (M)">Map</button>
           <button id="hud-save-btn" type="button" class="hud-btn" title="Save / Load">Save</button>
           <button id="hud-mute-btn" type="button" class="hud-btn" aria-pressed="false" title="Toggle Sound">SFX</button>
@@ -207,6 +210,8 @@
       <button id="pause-enc-btn" type="button" class="btn btn-ghost">Encounters: On</button>
       <button id="pause-event-btn" type="button" class="btn btn-ghost">Event: Both</button>
       <button id="pause-arcade-btn" type="button" class="btn btn-secondary">Cupcake Dash</button>
+      <button id="pause-store-btn" type="button" class="btn btn-secondary">Fake Store ($)</button>
+      <button id="pause-cheat-btn" type="button" class="btn btn-ghost" title="Password-protected tester menu (F9)">Cheat Menu</button>
       <button id="pause-title-btn" type="button" class="btn btn-danger">Return to Title</button>
     </div>
     <div id="pause-tips" class="tips-box" hidden>
@@ -237,6 +242,56 @@
     </div>
   </dialog>
 
+  <!-- 5-Second Unskippable Parody Ad Dialog -->
+  <dialog id="ad-dialog" class="game-dialog" closedby="none" aria-labelledby="ad-dialog-title">
+    <div class="dialog-header">
+      <div>
+        <h1 id="ad-dialog-title">SPONSORED PARODY AD</h1>
+        <p class="dialog-subtitle">100% fake in-universe joke ad — no real sponsor or tracking.</p>
+      </div>
+      <span id="ad-countdown-pill" class="badge gold">Skip in 5s</span>
+    </div>
+    <div id="ad-body" class="ad-body"></div>
+    <div class="ending-actions">
+      <button id="ad-remove-link" type="button" class="btn btn-small btn-secondary">Remove Ads ($999.99 Fake)</button>
+      <button id="ad-skip-btn" type="button" class="btn btn-primary" disabled>Wait 5s...</button>
+    </div>
+  </dialog>
+
+  <!-- Fake Microtransactions Store Dialog (100% Parody / Free) -->
+  <dialog id="store-dialog" class="game-dialog dialog-wide" aria-labelledby="store-dialog-title">
+    <div class="dialog-header">
+      <div>
+        <h1 id="store-dialog-title">Fazbear Premium Store (100% FAKE)</h1>
+        <p class="dialog-subtitle">Parody store! ZERO real money charged — no credit cards, completely free in-game joke bundles.</p>
+      </div>
+      <form method="dialog">
+        <button type="submit" value="close" class="btn btn-small btn-ghost" autofocus>Close</button>
+      </form>
+    </div>
+    <div id="store-status-bar" class="info-meta"></div>
+    <div id="store-content" class="dialog-scroll"></div>
+  </dialog>
+
+  <!-- Password-Protected Cheat / Tester Menu Dialog -->
+  <dialog id="cheat-dialog" class="game-dialog dialog-wide" aria-labelledby="cheat-dialog-title">
+    <div class="dialog-header">
+      <div>
+        <h1 id="cheat-dialog-title">Developer Cheat Menu</h1>
+        <p class="dialog-subtitle">Enter the tester password to unlock testing tools (Hotkey: F9).</p>
+      </div>
+      <form method="dialog">
+        <button type="submit" value="close" class="btn btn-small btn-ghost" autofocus>Close</button>
+      </form>
+    </div>
+    <div id="cheat-lock-view" class="cheat-lock-view">
+      <input id="cheat-password-input" type="password" class="cheat-input" placeholder="Enter password..." autocomplete="off">
+      <button id="cheat-unlock-btn" type="button" class="btn btn-primary">Unlock</button>
+      <span id="cheat-error" class="info-meta" style="color: #ff6b7d;"></span>
+    </div>
+    <div id="cheat-panel" class="dialog-scroll" hidden></div>
+  </dialog>
+
   <!-- Ending / Defeat Dialog -->
   <dialog id="ending-dialog" class="game-dialog dialog-wide" aria-labelledby="ending-dialog-title">
     <div class="dialog-header">
@@ -252,6 +307,7 @@
   <!-- Ordered classic scripts so double-clicking index.html works via file:// too -->
   <script src="src/audio.js"></script>
   <script src="src/data.js"></script>
+  <script src="src/endings.js"></script>
   <script src="src/sprites.js"></script>
   <script src="src/maps.js"></script>
   <script src="src/battle.js"></script>

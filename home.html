@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FNaF World 2: Shattered Flipside — Home Hub</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .hub-wrap {
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      padding: 28px 18px;
+    }
+    .hub-card {
+      width: min(920px, 100%);
+      padding: 34px 32px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, rgba(16, 22, 48, 0.94), rgba(9, 12, 28, 0.96));
+      border: 2px solid rgba(91, 224, 255, 0.45);
+      box-shadow: 0 28px 90px rgba(0, 0, 0, 0.65);
+      text-align: center;
+    }
+    .hub-cast {
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin: 18px 0 24px;
+    }
+    .hub-cast img {
+      width: 92px;
+      height: 92px;
+      object-fit: contain;
+      filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55));
+      transition: transform 0.2s ease;
+    }
+    .hub-cast img:hover {
+      transform: translateY(-6px) scale(1.06);
+    }
+    .hub-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      margin: 22px 0 18px;
+      text-align: left;
+    }
+    .hub-tile {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 20px;
+      border-radius: 16px;
+      background: rgba(28, 36, 72, 0.85);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      text-decoration: none;
+      color: var(--text-main);
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .hub-tile:hover {
+      transform: translateY(-3px);
+      border-color: var(--accent-cyan);
+      box-shadow: 0 14px 36px rgba(0, 212, 255, 0.22);
+    }
+    .hub-tile.play {
+      background: linear-gradient(135deg, rgba(22, 86, 168, 0.92), rgba(14, 46, 98, 0.95));
+      border-color: rgba(91, 224, 255, 0.65);
+    }
+    .hub-tile.wiki {
+      background: linear-gradient(135deg, rgba(96, 36, 148, 0.9), rgba(44, 18, 86, 0.95));
+      border-color: rgba(184, 124, 255, 0.65);
+    }
+    .hub-tile h2 {
+      margin: 0;
+      font-size: 1.35rem;
+      color: var(--accent-gold);
+    }
+    .hub-tile p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      line-height: 1.45;
+    }
+    .hub-stats {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 14px;
+    }
+  </style>
+</head>
+<body>
+  <main class="hub-wrap">
+    <section class="hub-card" aria-label="FNaF World 2 Home Hub">
+      <p class="eyebrow">ANIMATRONICA • HALLOWEEN + CHRISTMAS MEGA EDITION</p>
+      <h1 class="game-title">
+        <span class="title-fnaf">FNaF</span>
+        <span class="title-world">WORLD 2</span>
+        <span class="title-sub">SHATTERED FLIPSIDE</span>
+      </h1>
+
+      <div class="hub-cast" aria-hidden="true">
+        <img src="assets/sprites/santa_freddy.png" alt="">
+        <img src="assets/sprites/freddy.png" alt="">
+        <img src="assets/sprites/bonnie.png" alt="">
+        <img src="assets/sprites/chica.png" alt="">
+        <img src="assets/sprites/foxy.png" alt="">
+        <img src="assets/sprites/jack_o_bonnie.png" alt="">
+      </div>
+
+      <div class="hub-grid">
+        <a href="index.html" class="hub-tile play">
+          <h2>▶ Play the Game</h2>
+          <p>Launch the full RPG directly in your browser. Explore 20 zones, recover 8 Core Clocks, duel Challengers, conquer the Skill Tree, survive Hard Mode, and unlock 50 endings!</p>
+          <span class="badge gold">START PLAYING →</span>
+        </a>
+        <a href="wiki.html" class="hub-tile wiki">
+          <h2>📖 Official Game Wiki</h2>
+          <p>Searchable encyclopedia generated live from the game database — every single hero, move, enemy, boss, region, Chip, Byte, item, Skill Tree node, quest, trophy, and all 50 endings!</p>
+          <span class="badge">BROWSE WIKI →</span>
+        </a>
+      </div>
+
+      <div class="hub-stats">
+        <span class="hud-pill hud-zone">30 Animatronics</span>
+        <span class="hud-pill">20 Zones</span>
+        <span class="hud-pill hud-gold">50 Endings</span>
+        <span class="hud-pill">8 Core Clocks</span>
+        <span class="hud-pill">12-Node Skill Tree</span>
+        <span class="hud-pill">Halloween + Christmas</span>
+        <span class="hud-pill">Hard Mode</span>
+        <span class="hud-pill">93 Art Assets</span>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -45,6 +45,7 @@
 
       // HUD buttons
       document.getElementById('hud-party-btn').addEventListener('click', () => this.openPartyDialog('roster'));
+      document.getElementById('hud-store-btn').addEventListener('click', () => this.openStoreDialog());
       document.getElementById('hud-map-btn').addEventListener('click', () => this.openMapDialog());
       document.getElementById('hud-save-btn').addEventListener('click', () => this.openSaveDialog('both'));
       document.getElementById('hud-mute-btn').addEventListener('click', () => this.toggleMuteUI());
@@ -149,6 +150,32 @@
         document.getElementById('pause-dialog').close();
         this.openArcadeDialog();
       });
+      document.getElementById('pause-store-btn').addEventListener('click', () => {
+        document.getElementById('pause-dialog').close();
+        this.openStoreDialog();
+      });
+      document.getElementById('pause-cheat-btn').addEventListener('click', () => {
+        document.getElementById('pause-dialog').close();
+        this.openCheatDialog();
+      });
+      document.getElementById('cheat-unlock-btn').addEventListener('click', () => this.tryUnlockCheat());
+      document.getElementById('cheat-password-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') this.tryUnlockCheat();
+      });
+      document.getElementById('ad-dialog').addEventListener('cancel', (e) => {
+        if (this._adRemaining > 0) e.preventDefault();
+      });
+      document.getElementById('ad-skip-btn').addEventListener('click', () => {
+        if (this._adRemaining <= 0) document.getElementById('ad-dialog').close();
+      });
+      document.getElementById('ad-remove-link').addEventListener('click', () => {
+        if (this._adRemaining <= 0) {
+          document.getElementById('ad-dialog').close();
+          this.openStoreDialog();
+        } else {
+          this.toast('Wait for the 5s ad to finish first! 😂', 'gold');
+        }
+      });
       document.getElementById('arcade-start-btn').addEventListener('click', () => this.startArcadeRun());
       document.getElementById('arcade-dialog').addEventListener('close', () => this.stopArcadeLoop());
       document.getElementById('pause-title-btn').addEventListener('click', () => {
@@ -209,7 +236,7 @@
     updateHUD(state, mapDef) {
       if (!state || !mapDef) return;
       const totalClocks = Object.keys(window.FW2.Data.CLOCK_INFO).length;
-      document.getElementById('hud-zone').textContent = mapDef.name;
+      document.getElementById('hud-zone').textContent = mapDef.name + (state.difficulty === 'hard' ? ' ★' : '');
       document.getElementById('hud-clocks').textContent = `Clocks ${state.clocks.length}/${totalClocks}`;
       document.getElementById('hud-logs').textContent = `Logs ${state.logs.length}/${Object.keys(window.FW2.Data.MEMORY_LOGS).length}`;
       document.getElementById('hud-tokens').textContent = `${state.tokens} T`;
@@ -548,46 +575,102 @@
         const tree = window.FW2.Data.SKILL_TREE || [];
         state.skills = state.skills || [];
         state.skillPoints = state.skillPoints || 0;
-        wrap.appendChild(el('p', 'dialog-subtitle', `Skill Points: ${state.skillPoints} SP · Unlocked: ${state.skills.length}/${tree.length}. Earn SP from bosses, Core Clocks, and every 3 normal wins!`));
-        ['Striker', 'Guardian', 'Flipside'].forEach(branch => {
-          const h = el('h3', '', `${branch === 'Striker' ? '⚔' : branch === 'Guardian' ? '🛡' : '⚡'} ${branch} Branch`);
-          h.style.margin = '8px 0 4px';
-          wrap.appendChild(h);
-          const grid = el('div', 'card-grid');
-          tree.filter(n => n.branch === branch).forEach(node => {
-            const owned = state.skills.includes(node.id);
-            const reqOk = !node.req || state.skills.includes(node.req);
-            const canBuy = !owned && reqOk && state.skillPoints >= node.cost;
-            const card = el('div', 'info-card' + (owned ? ' equipped' : !reqOk ? ' locked' : canBuy ? ' active-slot' : ''));
-            card.style.borderLeft = `4px solid ${node.color}`;
-            const head = el('div', 'info-card-head');
-            head.append(el('span', '', `T${node.tier} · ${node.name}`), el('span', 'badge' + (owned ? ' green' : ' gold'), owned ? 'UNLOCKED' : `${node.cost} SP`));
-            card.append(head, el('div', 'info-meta', node.desc));
-            if (!owned) {
-              const btn = el('button', 'btn btn-small ' + (canBuy ? 'btn-primary' : 'btn-ghost'), !reqOk ? 'Need Previous' : canBuy ? `Unlock (${node.cost} SP)` : 'Need SP');
-              btn.type = 'button';
-              btn.disabled = !canBuy;
-              btn.addEventListener('click', () => {
-                if (!canBuy) return;
-                state.skillPoints -= node.cost;
-                state.skills.push(node.id);
-                window.FW2.Game.unlockAchievement('skill_first');
-                if (state.skills.length >= 8) window.FW2.Game.unlockAchievement('skill_max');
-                for (const id of state.unlockedChars) {
-                  state.roster[id].hp = Math.min(window.FW2.getCharStats(id, state).maxHp, state.roster[id].hp + 20);
-                }
-                window.FW2.Audio.sfx('levelup');
-                this.toast(`Unlocked Skill: ${node.name}!`, 'gold');
-                this.renderPartyTab();
-                this.updateHUD(state, window.FW2.Game.maps[state.currentMap]);
-                window.FW2.Game.autoSave();
-              });
-              card.appendChild(btn);
-            }
-            grid.appendChild(card);
-          });
-          wrap.appendChild(grid);
+        if (!this._selectedSkillId) this._selectedSkillId = 'atk1';
+        wrap.appendChild(el('p', 'dialog-subtitle', `Skill Points: ${state.skillPoints} SP · Unlocked: ${state.skills.length}/${tree.length} · Click any node on the tree to inspect & unlock!`));
+
+        const stage = el('div', 'skill-tree-stage');
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class', 'skill-tree-svg');
+        svg.setAttribute('viewBox', '0 0 100 100');
+        svg.setAttribute('preserveAspectRatio', 'none');
+
+        const coords = { root: [50, 11] };
+        const branchX = { Striker: 18, Guardian: 50, Flipside: 82 };
+        tree.forEach(n => {
+          coords[n.id] = [branchX[n.branch], 28 + (n.tier - 1) * 19.5];
         });
+
+        // Draw SVG connector lines (lit when unlocked!)
+        tree.forEach(n => {
+          const from = n.req ? coords[n.req] : coords.root;
+          const to = coords[n.id];
+          const lit = state.skills.includes(n.id);
+          const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          line.setAttribute('x1', String(from[0]));
+          line.setAttribute('y1', String(from[1]));
+          line.setAttribute('x2', String(to[0]));
+          line.setAttribute('y2', String(to[1]));
+          line.setAttribute('stroke', lit ? n.color : 'rgba(255,255,255,0.25)');
+          line.setAttribute('stroke-width', lit ? '1.3' : '0.8');
+          if (!lit) line.setAttribute('stroke-dasharray', '2 1.5');
+          svg.appendChild(line);
+        });
+        stage.appendChild(svg);
+
+        // Root node
+        const rootBtn = el('div', 'skill-node is-root', '★ CORE');
+        rootBtn.style.left = `${coords.root[0]}%`;
+        rootBtn.style.top = `${coords.root[1]}%`;
+        stage.appendChild(rootBtn);
+
+        // Branch nodes
+        tree.forEach(n => {
+          const owned = state.skills.includes(n.id);
+          const reqOk = !n.req || state.skills.includes(n.req);
+          const canBuy = !owned && reqOk && state.skillPoints >= n.cost;
+          const cls = ['skill-node'];
+          if (owned) cls.push('is-unlocked');
+          else if (canBuy) cls.push('is-available');
+          else if (!reqOk) cls.push('is-locked');
+          if (this._selectedSkillId === n.id) cls.push('is-selected');
+          const btn = el('button', cls.join(' '), `${owned ? '✓ ' : ''}${n.name}`);
+          btn.type = 'button';
+          btn.style.left = `${coords[n.id][0]}%`;
+          btn.style.top = `${coords[n.id][1]}%`;
+          btn.style.borderColor = owned ? n.color : canBuy ? '#ffd45c' : 'rgba(255,255,255,0.24)';
+          btn.addEventListener('click', () => {
+            this._selectedSkillId = n.id;
+            window.FW2.Audio.sfx('select');
+            this.renderPartyTab();
+          });
+          stage.appendChild(btn);
+        });
+        wrap.appendChild(stage);
+
+        // Selected node inspector bar
+        const sel = tree.find(n => n.id === this._selectedSkillId) || tree[0];
+        if (sel) {
+          const owned = state.skills.includes(sel.id);
+          const reqOk = !sel.req || state.skills.includes(sel.req);
+          const canBuy = !owned && reqOk && state.skillPoints >= sel.cost;
+          const bar = el('div', 'skill-inspector');
+          const info = el('div', '');
+          info.append(
+            el('div', 'info-card-head', `${sel.branch} Tier ${sel.tier} · ${sel.name}`),
+            el('div', 'info-meta', sel.desc)
+          );
+          const actionBtn = el('button', 'btn btn-small ' + (owned ? 'btn-ghost' : canBuy ? 'btn-primary' : 'btn-ghost'),
+            owned ? 'Unlocked ✓' : !reqOk ? 'Locked (Prev)' : `Unlock (${sel.cost} SP)`);
+          actionBtn.type = 'button';
+          actionBtn.disabled = owned || !canBuy;
+          actionBtn.addEventListener('click', () => {
+            if (!canBuy) return;
+            state.skillPoints -= sel.cost;
+            state.skills.push(sel.id);
+            window.FW2.Game.unlockAchievement('skill_first');
+            if (state.skills.length >= 8) window.FW2.Game.unlockAchievement('skill_max');
+            for (const id of state.unlockedChars) {
+              state.roster[id].hp = Math.min(window.FW2.getCharStats(id, state).maxHp, state.roster[id].hp + 20);
+            }
+            window.FW2.Audio.sfx('levelup');
+            this.toast(`Unlocked Skill: ${sel.name}!`, 'gold');
+            this.renderPartyTab();
+            this.updateHUD(state, window.FW2.Game.maps[state.currentMap]);
+            window.FW2.Game.autoSave();
+          });
+          bar.append(info, actionBtn);
+          wrap.appendChild(bar);
+        }
       } else if (this.currentPartyTab === 'chips') {
         wrap.appendChild(el('p', 'dialog-subtitle', `Equipped Chips (${state.equippedChips.length}/4). Passive combat upgrades for the whole squad.`));
         const grid = el('div', 'card-grid');
@@ -614,14 +697,14 @@
         });
         wrap.appendChild(grid);
       } else if (this.currentPartyTab === 'bytes') {
-        wrap.appendChild(el('p', 'dialog-subtitle', `Equipped Bytes (${state.equippedBytes.length}/4) · Upgrade owned Bytes up to Lv3 (+45% power & faster fire rate per level)!`));
+        wrap.appendChild(el('p', 'dialog-subtitle', `Equipped Bytes (${state.equippedBytes.length}/4) · Upgrade owned Bytes up to Lv5 (+45% power & faster fire rate per level)!`));
         const grid = el('div', 'card-grid');
         state.byteLevels = state.byteLevels || {};
         Object.values(BYTES).forEach(bt => {
           const owned = state.ownedBytes.includes(bt.id);
           const eq = state.equippedBytes.includes(bt.id);
           const lvl = state.byteLevels[bt.id] || 1;
-          const upCost = lvl === 1 ? 140 : 240;
+          const upCost = 100 + lvl * 120;
           const card = el('div', 'info-card' + (eq ? ' equipped' : '') + (!owned ? ' locked' : ''));
           const head = el('div', 'info-card-head');
           head.append(el('span', '', owned ? `${bt.name} Lv${lvl}` : bt.name), el('span', 'badge' + (eq ? ' green' : ''), eq ? 'ACTIVE' : owned ? 'OWNED' : 'SHOP/CHEST'));
@@ -638,7 +721,7 @@
               this.renderPartyTab();
             });
             row.appendChild(btn);
-            if (lvl < 3) {
+            if (lvl < 5) {
               const ub = el('button', 'btn btn-small btn-secondary', `Up (${upCost}T)`);
               ub.type = 'button';
               ub.disabled = state.tokens < upCost;
@@ -762,6 +845,27 @@
           aGrid.appendChild(card);
         });
         wrap.appendChild(aGrid);
+
+        // 50 Endings Tracker
+        if (window.FW2.Endings) {
+          const allEnd = window.FW2.Endings.ALL;
+          const seenEnd = state.endingsSeen || [];
+          const eTitle = el('h3', '', `Endings (${seenEnd.length}/${allEnd.length})`);
+          eTitle.style.margin = '10px 0 4px';
+          wrap.appendChild(eTitle);
+          const eGrid = el('div', 'card-grid');
+          allEnd.forEach(en => {
+            const got = seenEnd.includes(en.id);
+            const card = el('div', 'info-card' + (got ? ' active-slot' : ' locked'));
+            card.style.borderLeft = `4px solid ${en.color}`;
+            card.append(
+              el('div', 'info-card-head', got ? `✓ #${en.num} ${en.title}` : `#${en.num} ${en.cat} Ending`),
+              el('div', 'info-meta', got ? en.text : `Hint: ${en.how}`)
+            );
+            eGrid.appendChild(card);
+          });
+          wrap.appendChild(eGrid);
+        }
 
         // Bestiary
         const allEnemies = Object.values(window.FW2.Data.ENEMIES);
@@ -1042,6 +1146,204 @@
       this.arcadeRAF = requestAnimationFrame(frame);
     },
 
+    // --- 5-SECOND UNSKIPPABLE PARODY AD ---
+    _adTimer: null,
+    _adRemaining: 0,
+
+    showParodyAd(onDone = null) {
+      const state = window.FW2.Game.state;
+      if (state && state.noAds) { if (onDone) onDone(); return; }
+      const ads = [
+        { title: 'EXOTIC BUTTERS!', body: 'Freshly delivered to your Flipside basement! Only 999,999 Faz-Bucks. (Not edible. Probably.)' },
+        { title: 'SPRINGLOCK INSURANCE™', body: 'Moisture? Laughing too hard? Ask your local Fredbear representative today! 14% fewer pinches!' },
+        { title: 'LOLBIT CRYPTO-BYTES', body: 'Turn your Pizza Slices into imaginary blockchain Bytes! Guaranteed to glitch to the moon!' },
+        { title: 'FREDDY’S VIP MEGA-PASS', body: 'Skip literally zero lines and get a shiny digital high-five! Completely fake!' }
+      ];
+      const pick = ads[Math.floor(Math.random() * ads.length)];
+      const body = document.getElementById('ad-body');
+      body.innerHTML = '';
+      body.append(el('h2', 'ad-headline', pick.title), el('p', '', pick.body), el('p', 'dialog-subtitle', '— Totally Fake Fazbear Entertainment Commercial —'));
+
+      this._adRemaining = 5;
+      const skipBtn = document.getElementById('ad-skip-btn');
+      const pill = document.getElementById('ad-countdown-pill');
+      skipBtn.disabled = true;
+      skipBtn.textContent = 'Wait 5s...';
+      pill.textContent = 'Skip in 5s';
+
+      if (this._adTimer) clearInterval(this._adTimer);
+      const dlg = document.getElementById('ad-dialog');
+      if (!dlg.open) dlg.showModal();
+      this._adTimer = setInterval(() => {
+        this._adRemaining--;
+        if (this._adRemaining <= 0) {
+          clearInterval(this._adTimer);
+          this._adTimer = null;
+          this._adRemaining = 0;
+          skipBtn.disabled = false;
+          skipBtn.textContent = 'Skip Ad ▸';
+          pill.textContent = 'Ready to Skip!';
+        } else {
+          skipBtn.textContent = `Wait ${this._adRemaining}s...`;
+          pill.textContent = `Skip in ${this._adRemaining}s`;
+        }
+      }, 1000);
+    },
+
+    // --- FAKE MICROTRANSACTIONS STORE (100% FREE PARODY) ---
+    openStoreDialog() {
+      const state = window.FW2.Game.state;
+      if (!state) return;
+      document.getElementById('store-status-bar').textContent = `Faz Tokens: ${state.tokens} T · Skill Points: ${state.skillPoints || 0} SP · Ads: ${state.noAds ? 'REMOVED (VIP!)' : 'Active (5s parody ads)'}`;
+      const wrap = document.getElementById('store-content');
+      wrap.innerHTML = '';
+      const bundles = [
+        { id: 'pack_starter', name: 'Starter Pizza Pack', price: '$4.99 FAKE', desc: '+250 Faz Tokens & +2 Pizza Slices (0 real dollars!).', run: () => { state.tokens += 250; state.inventory.pizza = (state.inventory.pizza || 0) + 2; } },
+        { id: 'pack_butters', name: 'Exotic Butters Crate', price: '$19.99 FAKE', desc: '+600 Faz Tokens, +2 SP, +2 Cupcake Boxes!', run: () => { state.tokens += 600; state.skillPoints = (state.skillPoints || 0) + 2; state.inventory.cupcake_box = (state.inventory.cupcake_box || 0) + 2; } },
+        { id: 'pack_whale', name: 'Ultimate Whale Bundle', price: '$99.99 FAKE', desc: '+2,000 Faz Tokens, +5 SP, +3 Mega-Cakes & +2 Faz-Revives!', run: () => { state.tokens += 2000; state.skillPoints = (state.skillPoints || 0) + 5; state.inventory.mega_cake = (state.inventory.mega_cake || 0) + 3; state.inventory.faz_revive = (state.inventory.faz_revive || 0) + 2; } },
+        { id: 'pack_noads', name: 'Remove 5s Parody Ads', price: '$999.99 FAKE', desc: 'Permanently turns off the 5-second unskippable joke ads!', disabled: !!state.noAds, run: () => { state.noAds = true; } }
+      ];
+      const grid = el('div', 'card-grid');
+      bundles.forEach(b => {
+        const card = el('div', 'info-card' + (b.disabled ? ' equipped' : ' active-slot'));
+        const head = el('div', 'info-card-head');
+        head.append(el('span', '', b.name), el('span', 'badge gold', b.disabled ? 'OWNED' : b.price));
+        card.append(head, el('div', 'info-meta', b.desc));
+        const btn = el('button', 'btn btn-small btn-primary', b.disabled ? 'Already Claimed' : `Claim (${b.price})`);
+        btn.type = 'button';
+        btn.disabled = !!b.disabled;
+        // Fake Store button sets fakeBought flag so the Fake Whale ending triggers!
+        btn.addEventListener('click', () => {
+          btn.disabled = true;
+          btn.textContent = 'Processing Fake Card...';
+          window.FW2.Audio.sfx('select');
+          setTimeout(() => {
+            b.run();
+            state.fakeBought = true;
+            window.FW2.Game.checkAchievements();
+            window.FW2.Audio.sfx('coin');
+            this.toast(`FAKE PURCHASE APPROVED: ${b.name}! ($0.00 charged)`, 'gold');
+            window.FW2.Game.autoSave();
+            this.updateHUD(state, window.FW2.Game.maps[state.currentMap]);
+            this.openStoreDialog();
+          }, 550);
+        });
+        card.appendChild(btn);
+        grid.appendChild(card);
+      });
+      wrap.appendChild(grid);
+      const dlg = document.getElementById('store-dialog');
+      if (!dlg.open) dlg.showModal();
+    },
+
+    // --- PASSWORD-PROTECTED CHEAT MENU (PASSWORD = "PASSWORD") ---
+    _cheatUnlocked: false,
+
+    openCheatDialog() {
+      document.getElementById('cheat-error').textContent = '';
+      document.getElementById('cheat-lock-view').hidden = this._cheatUnlocked;
+      document.getElementById('cheat-panel').hidden = !this._cheatUnlocked;
+      if (this._cheatUnlocked) this.renderCheatPanel();
+      else document.getElementById('cheat-password-input').value = '';
+      const dlg = document.getElementById('cheat-dialog');
+      if (!dlg.open) dlg.showModal();
+    },
+
+    tryUnlockCheat() {
+      const val = (document.getElementById('cheat-password-input').value || '').trim();
+      if (val === 'PASSWORD') {
+        this._cheatUnlocked = true;
+        if (window.FW2.Game.state) {
+          window.FW2.Game.state.usedCheat = true;
+          window.FW2.Game.checkAchievements();
+        }
+        window.FW2.Audio.sfx('clock');
+        this.toast('Cheat Menu Unlocked!', 'green');
+        this.openCheatDialog();
+      } else {
+        window.FW2.Audio.sfx('cancel');
+        document.getElementById('cheat-error').textContent = 'Wrong password! (Hint: PASSWORD)';
+      }
+    },
+
+    renderCheatPanel() {
+      const s = window.FW2.Game.state;
+      const wrap = document.getElementById('cheat-panel');
+      wrap.innerHTML = '';
+      if (!s) { wrap.appendChild(el('p', 'dialog-subtitle', 'Start or load a game first to use cheats!')); return; }
+
+      const actions = [
+        { label: '+5,000 Faz Tokens', fn: () => { s.tokens += 5000; this.toast('+5,000 T!', 'gold'); } },
+        { label: '+10 Skill Points (SP)', fn: () => { s.skillPoints = (s.skillPoints || 0) + 10; this.toast('+10 SP!', 'pink'); } },
+        { label: 'Unlock All 30 Heroes', fn: () => {
+          Object.keys(window.FW2.Data.CHARACTERS).forEach(id => {
+            if (!s.unlockedChars.includes(id)) s.unlockedChars.push(id);
+          });
+          this.toast('All 30 animatronics unlocked!', 'gold');
+        }},
+        { label: 'Recover All 8 Clocks', fn: () => {
+          s.clocks = Object.keys(window.FW2.Data.CLOCK_INFO);
+          this.toast('All 8 Core Clocks recovered!', 'gold');
+        }},
+        { label: 'Decrypt All 8 Logs', fn: () => {
+          s.logs = Object.keys(window.FW2.Data.MEMORY_LOGS);
+          this.toast('All 8 Memory Logs decrypted!', 'pink');
+        }},
+        { label: 'Max Level Party (Lv 30)', fn: () => {
+          Object.keys(window.FW2.Data.CHARACTERS).forEach(id => {
+            s.roster[id].level = 30;
+            s.roster[id].hp = window.FW2.getCharStats(id, s).maxHp;
+          });
+          this.toast('Every hero set to Lv 30!', 'green');
+        }},
+        { label: 'Full Heal & Revive All', fn: () => { window.FW2.Game.healWholeParty(); } },
+        { label: 'All Chips, Bytes & Red Pearl', fn: () => {
+          s.ownedChips = Object.keys(window.FW2.Data.CHIPS);
+          s.ownedBytes = Object.keys(window.FW2.Data.BYTES);
+          s.inventory.red_pearl = 1;
+          s.inventory.mega_cake = 99;
+          s.inventory.faz_revive = 99;
+          this.toast('Granted all Chips, Bytes, Items & Red Pearl!', 'gold');
+        }},
+        { label: `Toggle 5s Ads (Now: ${s.noAds ? 'OFF' : 'ON'})`, fn: () => {
+          s.noAds = !s.noAds;
+          this.toast(`5s Parody Ads: ${s.noAds ? 'OFF' : 'ON'}`, 'green');
+          this.renderCheatPanel();
+        }},
+        { label: 'Play 5s Ad Now', fn: () => { document.getElementById('cheat-dialog').close(); this.showParodyAd(); } }
+      ];
+      const grid = el('div', 'pause-grid');
+      actions.forEach(a => {
+        const b = el('button', 'btn btn-small btn-secondary', a.label);
+        b.type = 'button';
+        b.addEventListener('click', () => {
+          window.FW2.Audio.sfx('confirm');
+          a.fn();
+          window.FW2.Game.checkAchievements();
+          window.FW2.Game.autoSave();
+          this.updateHUD(s, window.FW2.Game.maps[s.currentMap]);
+        });
+        grid.appendChild(b);
+      });
+      wrap.appendChild(grid);
+
+      const wt = el('h3', '', 'Instant Warp (All 20 Zones)');
+      wt.style.margin = '12px 0 4px';
+      wrap.appendChild(wt);
+      const wg = el('div', 'dialogue-choices');
+      window.FW2.Data.ZONE_ORDER.forEach(zid => {
+        const m = window.FW2.Game.maps[zid];
+        const wb = el('button', 'btn btn-small btn-ghost', m.name);
+        wb.type = 'button';
+        wb.addEventListener('click', () => {
+          document.getElementById('cheat-dialog').close();
+          window.FW2.Game.warpTo(zid, m.warpPos.x, m.warpPos.y);
+        });
+        wg.appendChild(wb);
+      });
+      wrap.appendChild(wg);
+    },
+
     stopArcadeLoop() {
       if (this.arcadeRAF) { cancelAnimationFrame(this.arcadeRAF); this.arcadeRAF = null; }
       if (this._arcadeKeyFn) {
@@ -1070,7 +1372,8 @@
         ((state.logs.length / Object.keys(window.FW2.Data.MEMORY_LOGS).length) * 10) +
         (((state.claimedQuests || []).length / (window.FW2.Data.SIDE_QUESTS || []).length) * 10)
       ));
-      c.appendChild(el('p', 'dialog-subtitle', `Completion: ${pct}%${modeTag} · Endings: ${state.endingsSeen.length}/3 · Clocks: ${state.clocks.length}/8 · Logs: ${state.logs.length}/${Object.keys(window.FW2.Data.MEMORY_LOGS).length} · Heroes: ${state.unlockedChars.length}/${Object.keys(window.FW2.Data.CHARACTERS).length}`));
+      const totalEndings = (window.FW2.Endings && window.FW2.Endings.ALL.length) || 50;
+      c.appendChild(el('p', 'dialog-subtitle', `Completion: ${pct}%${modeTag} · Endings: ${state.endingsSeen.length}/${totalEndings} · Clocks: ${state.clocks.length}/8 · Logs: ${state.logs.length}/${Object.keys(window.FW2.Data.MEMORY_LOGS).length} · Heroes: ${state.unlockedChars.length}/${Object.keys(window.FW2.Data.CHARACTERS).length}`));
       window.FW2.Audio.playMusic('ending');
       const dlg = document.getElementById('ending-dialog');
       if (!dlg.open) dlg.showModal();

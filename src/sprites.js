@@ -40,7 +40,11 @@
     BG_CACHE[id] = img;
   });
 
-  const PROP_IDS = ['chest', 'chest_open', 'terminal', 'terminal_done', 'arcade', 'fountain', 'glitch_tree', 'clocktower', 'portal_core', 'portal_secret', 'pumpkin', 'xmas_tree'];
+  const PROP_IDS = [
+    'chest', 'chest_open', 'terminal', 'terminal_done', 'arcade', 'fountain',
+    'glitch_tree', 'clocktower', 'portal_core', 'portal_secret', 'pumpkin', 'xmas_tree',
+    'bush_hills', 'bush_woods', 'bush_lake', 'rock_snow', 'rock_dark', 'rock_mine', 'rock_halloween', 'rock_christmas'
+  ];
   const PROP_CACHE = {};
   const PROP_READY = {};
 

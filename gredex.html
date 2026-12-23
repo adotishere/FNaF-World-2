@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gredex Checkout — FNaF World 2 Webstore</title>
+  <style>
+    :root {
+      --gx-bg: #12161b;
+      --gx-surface: #1b2128;
+      --gx-panel: #222933;
+      --gx-border: #313b47;
+      --gx-green: #2bc48a;
+      --gx-green-dark: #1f9a6b;
+      --gx-text: #eef3f7;
+      --gx-muted: #98a6b5;
+      --gx-warn: #f5b942;
+      --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100svh;
+      background: linear-gradient(180deg, #0f1318, var(--gx-bg));
+      color: var(--gx-text);
+      font-family: var(--font);
+    }
+    .gx-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 28px;
+      background: var(--gx-surface);
+      border-bottom: 1px solid var(--gx-border);
+    }
+    .gx-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.25rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+    }
+    .gx-logo {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #32e29d, #1f9a6b);
+      color: #062116;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+    }
+    .gx-secure {
+      font-size: 0.78rem;
+      color: var(--gx-muted);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .gx-secure a {
+      color: var(--gx-green);
+      text-decoration: none;
+      font-weight: 700;
+    }
+    .gx-layout {
+      width: min(980px, calc(100vw - 28px));
+      margin: 30px auto;
+      display: grid;
+      grid-template-columns: 1.35fr 0.9fr;
+      gap: 22px;
+    }
+    .gx-card {
+      background: var(--gx-surface);
+      border: 1px solid var(--gx-border);
+      border-radius: 12px;
+      padding: 22px;
+    }
+    .gx-card h1, .gx-card h2 {
+      margin: 0 0 6px;
+      font-size: 1.2rem;
+    }
+    .gx-sub {
+      margin: 0 0 18px;
+      color: var(--gx-muted);
+      font-size: 0.85rem;
+    }
+    .gx-label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--gx-muted);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .gx-input {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 8px;
+      border: 1px solid var(--gx-border);
+      background: var(--gx-bg);
+      color: var(--gx-text);
+      font: 600 0.95rem var(--font);
+      margin-bottom: 18px;
+    }
+    .gx-methods {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .gx-method {
+      appearance: none;
+      padding: 12px 8px;
+      border-radius: 9px;
+      border: 1.5px solid var(--gx-border);
+      background: var(--gx-panel);
+      color: var(--gx-text);
+      font: 700 0.82rem var(--font);
+      cursor: pointer;
+    }
+    .gx-method.is-active {
+      border-color: var(--gx-green);
+      background: rgba(43, 196, 138, 0.14);
+      color: #a9ffdc;
+    }
+    .gx-pkg-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-bottom: 18px;
+    }
+    .gx-pkg {
+      appearance: none;
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 11px 14px;
+      border-radius: 9px;
+      border: 1.5px solid var(--gx-border);
+      background: var(--gx-panel);
+      color: var(--gx-text);
+      font: 700 0.9rem var(--font);
+      cursor: pointer;
+      text-align: left;
+    }
+    .gx-pkg.is-active {
+      border-color: var(--gx-green);
+      background: rgba(43, 196, 138, 0.12);
+    }
+    .gx-price {
+      font-family: ui-monospace, monospace;
+      color: var(--gx-green);
+    }
+    .gx-pay-btn {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--gx-green), var(--gx-green-dark));
+      color: #052116;
+      font: 900 1rem var(--font);
+      cursor: pointer;
+    }
+    .gx-pay-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+    .gx-summary-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--gx-border);
+      font-size: 0.9rem;
+    }
+    .gx-summary-row.total {
+      border-bottom: none;
+      font-size: 1.15rem;
+      font-weight: 900;
+      padding-top: 14px;
+    }
+    .gx-note {
+      margin-top: 14px;
+      font-size: 0.72rem;
+      color: var(--gx-muted);
+      line-height: 1.45;
+    }
+    .gx-receipt {
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 10px;
+      background: rgba(43, 196, 138, 0.14);
+      border: 1px solid var(--gx-green);
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .gx-receipt.show { display: flex; }
+    .gx-footer {
+      text-align: center;
+      padding: 18px;
+      font-size: 0.74rem;
+      color: #707f90;
+    }
+    @media (max-width: 760px) {
+      .gx-layout { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="gx-topbar">
+    <div class="gx-brand">
+      <span class="gx-logo">G</span>
+      <span>GREDEX</span>
+    </div>
+    <div class="gx-secure">
+      <span>Simulated Checkout</span>
+      <a href="index.html">← Return to Game</a>
+    </div>
+  </header>
+
+  <main class="gx-layout">
+    <section class="gx-card">
+      <h1>Complete Your Order</h1>
+      <p class="gx-sub">Select a bundle for <strong>FNaF World 2: Shattered Flipside</strong> and apply it straight to your browser save.</p>
+
+      <label class="gx-label" for="gx-user">In-Game Player Name</label>
+      <input id="gx-user" class="gx-input" type="text" value="FreddyLeader" maxlength="24">
+
+      <span class="gx-label">Select Package</span>
+      <div id="gx-packages" class="gx-pkg-list"></div>
+
+      <span class="gx-label">Payment Method (Parody)</span>
+      <div class="gx-methods">
+        <button type="button" class="gx-method is-active" data-method="Exotic Butters">🧈 Exotic Butters</button>
+        <button type="button" class="gx-method" data-method="Faz-Coins">🪙 Faz-Coins</button>
+        <button type="button" class="gx-method" data-method="Imaginary Card">✨ Imaginary Card</button>
+      </div>
+
+      <button id="gx-pay-btn" type="button" class="gx-pay-btn">Complete Order</button>
+
+      <div id="gx-receipt" class="gx-receipt" aria-live="polite">
+        <strong id="gx-receipt-title">Order Approved!</strong>
+        <span id="gx-receipt-desc"></span>
+        <a href="index.html" style="color:#a9ffdc;font-weight:800;">Launch Game &amp; Claim →</a>
+      </div>
+    </section>
+
+    <aside class="gx-card">
+      <h2>Order Summary</h2>
+      <p class="gx-sub">Instant delivery to Save Slot 1</p>
+      <div id="gx-summary"></div>
+      <p class="gx-note">
+        <strong>Note:</strong> Gredex is a parody checkout page built for FNaF World 2. It collects zero card or banking info and never charges real money. Rewards are written directly into your local browser save.
+      </p>
+    </aside>
+  </main>
+
+  <footer class="gx-footer">
+    Gredex Checkout · Independent parody storefront · No real transactions processed.
+  </footer>
+
+  <script>
+    (function () {
+      const PACKS = [
+        { id: 'starter', name: 'Starter Pizza Pack', price: 4.99, desc: '+250 Faz Tokens & +2 Pizza Slices', apply: s => { s.tokens = (s.tokens || 0) + 250; s.inventory.pizza = (s.inventory.pizza || 0) + 2; } },
+        { id: 'butters', name: 'Exotic Butters Crate', price: 19.99, desc: '+600 Faz Tokens, +2 SP, +2 Cupcake Boxes', apply: s => { s.tokens = (s.tokens || 0) + 600; s.skillPoints = (s.skillPoints || 0) + 2; s.inventory.cupcake_box = (s.inventory.cupcake_box || 0) + 2; } },
+        { id: 'whale', name: 'Ultimate Whale Bundle', price: 99.99, desc: '+2,000 Faz Tokens, +5 SP, +3 Mega-Cakes, +2 Faz-Revives', apply: s => { s.tokens = (s.tokens || 0) + 2000; s.skillPoints = (s.skillPoints || 0) + 5; s.inventory.mega_cake = (s.inventory.mega_cake || 0) + 3; s.inventory.faz_revive = (s.inventory.faz_revive || 0) + 2; } },
+        { id: 'noads', name: 'Remove Ads Pass', price: 999.99, desc: 'Permanently disables all 5-second video ads', apply: s => { s.noAds = true; } }
+      ];
+      const params = new URLSearchParams(location.search);
+      let selected = PACKS.find(p => p.id === params.get('pack')) || PACKS[1];
+      let method = 'Exotic Butters';
+
+      const pkgWrap = document.getElementById('gx-packages');
+      const sumWrap = document.getElementById('gx-summary');
+
+      function render() {
+        pkgWrap.innerHTML = '';
+        PACKS.forEach(p => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'gx-pkg' + (p.id === selected.id ? ' is-active' : '');
+          b.innerHTML = `<span>${p.name}<br><small style="color:#98a6b5;font-weight:400;">${p.desc}</small></span><span class="gx-price">$${p.price.toFixed(2)}</span>`;
+          b.onclick = () => { selected = p; render(); };
+          pkgWrap.appendChild(b);
+        });
+        sumWrap.innerHTML = `
+          <div class="gx-summary-row"><span>${selected.name}</span><span>$${selected.price.toFixed(2)}</span></div>
+          <div class="gx-summary-row"><span>Method</span><span>${method}</span></div>
+          <div class="gx-summary-row"><span>Simulated Tax</span><span>$0.00</span></div>
+          <div class="gx-summary-row total"><span>Total Due</span><span style="color:#2bc48a;">$${selected.price.toFixed(2)} (0¢ real)</span></div>
+        `;
+      }
+
+      document.querySelectorAll('.gx-method').forEach(btn => {
+        btn.onclick = () => {
+          method = btn.dataset.method;
+          document.querySelectorAll('.gx-method').forEach(x => x.classList.toggle('is-active', x === btn));
+          render();
+        };
+      });
+
+      document.getElementById('gx-pay-btn').onclick = () => {
+        const payBtn = document.getElementById('gx-pay-btn');
+        payBtn.disabled = true;
+        payBtn.textContent = 'Processing via Gredex...';
+        setTimeout(() => {
+          let applied = false;
+          try {
+            const raw = localStorage.getItem('fw2_save_slot_1');
+            if (raw) {
+              const data = JSON.parse(raw);
+              data.state.inventory = data.state.inventory || {};
+              selected.apply(data.state);
+              data.state.fakeBought = true;
+              localStorage.setItem('fw2_save_slot_1', JSON.stringify(data));
+              applied = true;
+            }
+          } catch (_) {}
+          payBtn.disabled = false;
+          payBtn.textContent = 'Complete Order';
+          const user = document.getElementById('gx-user').value.trim() || 'Player';
+          const rec = document.getElementById('gx-receipt');
+          document.getElementById('gx-receipt-title').textContent = `Order #GX-${Math.floor(100000 + Math.random() * 899999)} Approved!`;
+          document.getElementById('gx-receipt-desc').textContent = applied
+            ? `${selected.name} delivered to ${user}'s Save Slot 1 (${selected.desc}).`
+            : `${selected.name} approved for ${user}! Start a game first so Save Slot 1 exists, then return to apply rewards.`;
+          rec.classList.add('show');
+        }, 700);
+      };
+
+      render();
+    })();
+  </script>
+</body>
+</html>

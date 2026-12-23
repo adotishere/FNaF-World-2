@@ -343,7 +343,7 @@
     glitch_guard: { id: 'glitch_guard', name: 'Glitch Guard', cost: 150, desc: 'Immunity to Stun & Poison debuffs.' },
     auto_shield: { id: 'auto_shield', name: 'Auto-Shield', cost: 175, desc: 'Start every battle with party Shield up.' },
     auto_mimic: { id: 'auto_mimic', name: 'Auto-Mimic', cost: 220, desc: 'Start battles with Mimic Echo active!' },
-    find_chars: { id: 'find_chars', name: 'Find: Heroes', cost: 140, desc: '+20% Challenger encounter luck & speed.' },
+    find_chars: { id: 'find_chars', name: 'Find: Heroes', cost: 140, desc: 'Boosts Challenger duel chance (20% → 65%!) & +10% party SPD!' },
     cursed_power: { id: 'cursed_power', name: 'Curse: Power', cost: 190, desc: 'Party starts with ATK↑ for 3 turns.' },
     pizza_fury: { id: 'pizza_fury', name: 'Pizza: Fury', cost: 210, desc: 'Extra +12% critical hit rate for team.' },
     freddle_boost: { id: 'freddle_boost', name: 'Byte Turbo', cost: 200, desc: 'Equipped Bytes fire 30% faster!' }

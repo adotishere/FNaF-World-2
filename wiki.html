@@ -171,6 +171,68 @@
       const endings = window.FW2.Endings.ALL;
       const root = document.getElementById('wiki-root');
 
+      // Build exact "Where to Find" lookup maps straight from live maps.js + data.js!
+      const whereHero = {};
+      const whereChip = {};
+      const whereByte = {};
+      const whereItem = {};
+      const whereClock = {};
+      const whereEnemy = {};
+      const shopZones = [];
+
+      Object.values(maps).forEach(m => {
+        (m.npcs || []).forEach(n => {
+          if (n.kind === 'recruit' && n.charId) {
+            whereHero[n.charId] = whereHero[n.charId] || [];
+            whereHero[n.charId].push(`Recruit NPC in ${m.name} (${n.x},${n.y})`);
+          }
+          if (n.kind === 'shop') shopZones.push(`${m.name} (${n.x},${n.y})`);
+        });
+        (m.chests || []).forEach(c => {
+          const rw = c.reward || {};
+          if (rw.chip) {
+            whereChip[rw.chip] = whereChip[rw.chip] || [];
+            whereChip[rw.chip].push(`Chest in ${m.name} (${c.x},${c.y})`);
+          }
+          if (rw.byte) {
+            whereByte[rw.byte] = whereByte[rw.byte] || [];
+            whereByte[rw.byte].push(`Chest in ${m.name} (${c.x},${c.y})`);
+          }
+          Object.keys(rw.items || {}).forEach(iid => {
+            whereItem[iid] = whereItem[iid] || [];
+            whereItem[iid].push(`Chest in ${m.name} (${c.x},${c.y}) ×${rw.items[iid]}`);
+          });
+        });
+        (m.bosses || []).forEach(b => {
+          whereEnemy[b.enemyId] = whereEnemy[b.enemyId] || [];
+          whereEnemy[b.enemyId].push(`Boss in ${m.name} (${b.x},${b.y})`);
+          if (b.clock) {
+            whereClock[b.clock] = `Defeat ${b.name} in ${m.name} (${b.x},${b.y})`;
+          }
+        });
+        (m.enemies || []).forEach(e => {
+          (e.group || []).forEach(eid => {
+            whereEnemy[eid] = whereEnemy[eid] || [];
+            const tag = `Patrol/Random in ${m.name}`;
+            if (!whereEnemy[eid].includes(tag)) whereEnemy[eid].push(tag);
+          });
+        });
+      });
+      (D.SIDE_QUESTS || []).forEach(q => {
+        const rw = q.reward || {};
+        if (rw.chip) { whereChip[rw.chip] = whereChip[rw.chip] || []; whereChip[rw.chip].push(`Side Quest: "${q.title}" (${q.npc})`); }
+        if (rw.byte) { whereByte[rw.byte] = whereByte[rw.byte] || []; whereByte[rw.byte].push(`Side Quest: "${q.title}" (${q.npc})`); }
+        Object.keys(rw.items || {}).forEach(iid => {
+          whereItem[iid] = whereItem[iid] || [];
+          whereItem[iid].push(`Side Quest: "${q.title}" (${q.npc})`);
+        });
+      });
+      whereItem.red_pearl = ['Fishing Mini-Game at DeeDee’s Pier — Lilygear Lake (17,3) when crimson zone appears'];
+      whereItem.golden_ticket = ['Clear all 6 rounds of Pinwheel Circus Coliseum (12,4)'];
+      whereItem.pumpkin_crown = ['Defeat Jack-O-King in Pumpkin Patch (12,2)'];
+      whereItem.star_ornament = ['Defeat Frost-Krampus in Santa’s Toyland (12,2)'];
+      const shopStr = `Lolbit Shop: ${shopZones.join(', ')}`;
+
       const spriteAlias = {
         boss_yeti: 'boss_frost',
         boss_pearl: 'quarry_crab',
@@ -228,6 +290,8 @@
             ml.appendChild(row);
           });
           card.appendChild(ml);
+          const locList = whereHero[ch.id] ? whereHero[ch.id].join(' · ') : (['freddy','bonnie','chica'].includes(ch.id) ? 'Starter Party (Start of Game)' : 'Random Challenger Duel');
+          card.appendChild(el('div', 'info-meta', `📍 Where: ${locList}${['freddy','bonnie','chica'].includes(ch.id) ? '' : ' or Challenger Duel'}`));
           if (D.RECRUIT_QUOTES[ch.id]) card.appendChild(el('div', 'info-meta', `"${D.RECRUIT_QUOTES[ch.id]}"`));
           g.appendChild(card);
         });
@@ -274,6 +338,7 @@
           head.append(img, meta);
           card.append(head, el('div', 'stat-row', `HP ${en.hp} · ATK ${en.atk} · DEF ${en.def} · SPD ${en.spd}`));
           card.append(el('div', 'info-meta', `Rewards: ${en.xp} XP · ${en.tokens} T`));
+          if (whereEnemy[en.id]) card.appendChild(el('div', 'info-meta', `📍 Where: ${whereEnemy[en.id].slice(0, 3).join(' · ')}`));
           card.append(el('div', 'info-meta', en.desc || ''));
           card.append(el('div', 'info-meta', `Moves: ${en.moves.map(mv => mv.name).join(', ')}`));
           if (en.phaseLine) card.appendChild(el('div', 'info-meta', `Phase 2: "${en.phaseLine}"`));
@@ -286,17 +351,20 @@
         const g = makeSection('sec-gear', 'Chips, Bytes & Items', `${Object.keys(D.CHIPS).length + Object.keys(D.BYTES).length + Object.keys(D.ITEMS).length} Total`);
         Object.values(D.CHIPS).forEach(c => {
           const card = el('div', 'wiki-card');
-          card.append(el('div', 'info-card-head', `CHIP: ${c.name}`), el('span', 'badge green', `${c.cost} T`), el('div', 'info-meta', c.desc));
+          const loc = [...(whereChip[c.id] || []), shopStr].join(' | ');
+          card.append(el('div', 'info-card-head', `CHIP: ${c.name}`), el('span', 'badge green', `${c.cost} T`), el('div', 'info-meta', c.desc), el('div', 'info-meta', `Where: ${loc}`));
           g.appendChild(card);
         });
         Object.values(D.BYTES).forEach(b => {
           const card = el('div', 'wiki-card');
-          card.append(el('div', 'info-card-head', `BYTE: ${b.name}`), el('span', 'badge gold', `${b.cost} T · Upgradeable Lv1→Lv5`), el('div', 'info-meta', `${b.desc} (Base every ${b.interval}s)`));
+          const loc = [...(whereByte[b.id] || []), ...(b.id === 'bee_byte' ? ['Starter Byte'] : []), shopStr].join(' | ');
+          card.append(el('div', 'info-card-head', `BYTE: ${b.name}`), el('span', 'badge gold', `${b.cost} T · Upgradeable Lv1→Lv5`), el('div', 'info-meta', `${b.desc} (Base every ${b.interval}s)`), el('div', 'info-meta', `Where: ${loc}`));
           g.appendChild(card);
         });
         Object.values(D.ITEMS).forEach(i => {
           const card = el('div', 'wiki-card');
-          card.append(el('div', 'info-card-head', `ITEM: ${i.name}`), el('span', 'badge ' + (i.key ? 'pink' : ''), i.key ? 'KEY ITEM' : `${i.cost} T`), el('div', 'info-meta', i.desc));
+          const loc = i.key ? (whereItem[i.id] || ['Special Event']).join(' | ') : [...(whereItem[i.id] || []), shopStr].join(' | ');
+          card.append(el('div', 'info-card-head', `ITEM: ${i.name}`), el('span', 'badge ' + (i.key ? 'pink' : ''), i.key ? 'KEY ITEM' : `${i.cost} T`), el('div', 'info-meta', i.desc), el('div', 'info-meta', `Where: ${loc}`));
           g.appendChild(card);
         });
       }
@@ -321,7 +389,7 @@
         const g = makeSection('sec-clocks', 'Core Clocks & Memory Logs', '8 Clocks · 8 Logs');
         Object.values(D.CLOCK_INFO).forEach(cl => {
           const card = el('div', 'wiki-card');
-          card.append(el('div', 'info-card-head', `⏰ ${cl.name}`), el('div', 'info-meta', `Located in: ${cl.zone}`));
+          card.append(el('div', 'info-card-head', `⏰ ${cl.name}`), el('div', 'info-meta', `Where: ${whereClock[cl.id] || cl.zone}`));
           g.appendChild(card);
         });
         Object.values(D.MEMORY_LOGS).forEach(lg => {
@@ -383,7 +451,11 @@
           { t: 'Seasonal Events (Both Active!)', d: 'Toggle Event: Both / Halloween / Xmas / Off inside Menu (Esc). Both Pumpkin Patch and Santa’s Toyland connect directly north from Fazbear Hills!' },
           { t: 'Mini-Games', d: 'DeeDee’s Fishing Pier (Lilygear Lake — catch the Red Pearl for Sub-Level 4!) and Cupcake Dash Arcade (Pinwheel Funhouse cabinet or Menu button).' },
           { t: '5s Parody Ads & Fake Store', d: '100% fake joke commercials appear after every 2nd normal battle win (unskippable for 5 seconds). Claim the free fake "$999.99 Remove Ads" bundle in the Store button to turn them off!' },
-          { t: 'Developer Cheat Menu', d: 'Press F9 or open Menu → Cheat Menu and enter password: PASSWORD (all caps). Unlocks instant tokens, SP, all 30 heroes, all 8 Clocks/Logs, Lv 30 party, ad toggle, and 20-zone instant warp!' }
+          { t: 'Developer Cheat Menu', d: 'Press F9 or open Menu → Cheat Menu and enter password: PASSWORD (all caps). Unlocks instant tokens, SP, all 30 heroes, all 8 Clocks/Logs, Lv 30 party, ad toggle, and 20-zone instant warp!' },
+          { t: 'Hardcore & Nuzlocke Modes', d: 'Title Screen Mode cycles Normal → Hard ★ → Hardcore 💀 (save deleted on wipe!) → Nuzlocke ☠ (KO’d heroes permanently die!) → HC+Nuzlocke 💀☠.' },
+          { t: 'Sprint Button', d: 'Hold Shift OR click the HUD Sprint button to run nearly twice as fast (5.4 → 9.4 tiles/sec) across all 20 regions!' },
+          { t: 'Find: Heroes Chip', d: 'Chest in Dusting Fields (17,2) or Lolbit Shop (140T). Raises Challenger duel odds from 20% → 65% on BOTH patrols & random encounters, plus +10% party SPD!' },
+          { t: 'Gredex Storefront', d: 'Accessible from HUD Store → Gredex Checkout ↗ (gredex.html). Simulated game storefront checkout (no real payments).' }
         ];
         notes.forEach(n => {
           const card = el('div', 'wiki-card');

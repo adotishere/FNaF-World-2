@@ -18,7 +18,8 @@
     const hpM = (1 + (sk.includes('def1') ? 0.12 : 0) + (sk.includes('def4') ? 0.2 : 0)) * allM;
     const atkM = (1 + (sk.includes('atk1') ? 0.1 : 0) + (sk.includes('atk4') ? 0.2 : 0)) * allM;
     const defM = (1 + (sk.includes('def2') ? 0.12 : 0)) * allM;
-    const spdM = (1 + (sk.includes('flp1') ? 0.12 : 0)) * allM;
+    const findSpd = (state.equippedChips || []).includes('find_chars') ? 1.1 : 1;
+    const spdM = (1 + (sk.includes('flp1') ? 0.12 : 0)) * allM * findSpd;
     return {
       maxHp: Math.round(base.hp * growth * hpM),
       atk: Math.round(base.atk * growth * atkM),
@@ -137,6 +138,7 @@
     lastFrame: 0,
     transitionAlpha: 0,
     selectedDifficulty: 'normal',
+    sprinting: false,
 
     init() {
       this.canvas = document.getElementById('game-canvas');
@@ -766,9 +768,11 @@
         if (mobId && this.patrols[mobId]) {
           this.patrols[mobId].hidden = true;
           this.patrols[mobId].respawn = 14;
-          // Authentic FNaF World "A NEW CHALLENGER!" real boss duel!
+        }
+        if (!bossMeta) {
+          // Authentic FNaF World "A NEW CHALLENGER!" duel (works on both roaming mobs & random encounters!)
           const locked = Object.keys(window.FW2.Data.CHARACTERS).filter(id => !this.state.unlockedChars.includes(id));
-          const chance = this.state.equippedChips.includes('find_chars') ? 0.34 : 0.2;
+          const chance = this.state.equippedChips.includes('find_chars') ? 0.65 : 0.2;
           if (locked.length > 0 && Math.random() < chance && !window.FW2.UI.isDialogueOpen()) {
             const pickId = locked[Math.floor(Math.random() * locked.length)];
             const ch = window.FW2.Data.CHARACTERS[pickId];
@@ -870,7 +874,8 @@
       if (dx !== 0 || dy !== 0) {
         const len = Math.hypot(dx, dy);
         dx /= len; dy /= len;
-        const spd = 5.4;
+        const isSprinting = !!(this.sprinting || this.keys['shift']);
+        const spd = isSprinting ? 9.4 : 5.4;
         if (dx < -0.1) this.state.player.facing = -1;
         else if (dx > 0.1) this.state.player.facing = 1;
 

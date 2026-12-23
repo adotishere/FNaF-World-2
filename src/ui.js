@@ -54,6 +54,13 @@
 
       // HUD buttons
       document.getElementById('hud-party-btn').addEventListener('click', () => this.openPartyDialog('roster'));
+      document.getElementById('hud-sprint-btn').addEventListener('click', () => {
+        window.FW2.Game.sprinting = !window.FW2.Game.sprinting;
+        const sb = document.getElementById('hud-sprint-btn');
+        sb.textContent = window.FW2.Game.sprinting ? 'Sprint: ON' : 'Sprint';
+        sb.setAttribute('aria-pressed', window.FW2.Game.sprinting ? 'true' : 'false');
+        window.FW2.Audio.sfx('select');
+      });
       document.getElementById('hud-store-btn').addEventListener('click', () => this.openStoreDialog());
       document.getElementById('hud-map-btn').addEventListener('click', () => this.openMapDialog());
       document.getElementById('hud-save-btn').addEventListener('click', () => this.openSaveDialog('both'));
@@ -155,7 +162,7 @@
       });
       // Every button press triggers the 5s ad while ads are enabled (exempting ad controls & Settings/Cheat toggles!)
       const adExemptIds = new Set([
-        'ad-skip-btn', 'ad-remove-link', 'pause-ads-btn', 'hud-menu-btn',
+        'ad-skip-btn', 'ad-remove-link', 'pause-ads-btn', 'hud-menu-btn', 'hud-sprint-btn',
         'pause-cheat-btn', 'cheat-unlock-btn', 'btn-title-mute', 'btn-title-mode',
         'btn-new-game', 'btn-continue', 'btn-load-slot', 'ending-continue-btn', 'ending-title-btn'
       ]);
@@ -207,7 +214,11 @@
         if (this._adRemaining > 0) e.preventDefault();
       });
       document.getElementById('ad-skip-btn').addEventListener('click', () => {
-        if (this._adRemaining <= 0) document.getElementById('ad-dialog').close();
+        if (this._adRemaining <= 0) {
+          const vid = document.getElementById('ad-video-el');
+          if (vid) { try { vid.pause(); } catch (_) {} }
+          document.getElementById('ad-dialog').close();
+        }
       });
       document.getElementById('ad-remove-link').addEventListener('click', () => {
         if (this._adRemaining <= 0) {
@@ -1207,7 +1218,33 @@
       const pick = ads[Math.floor(Math.random() * ads.length)];
       const body = document.getElementById('ad-body');
       body.innerHTML = '';
-      body.append(el('h2', 'ad-headline', pick.title), el('p', '', pick.body), el('p', 'dialog-subtitle', '— Fazbear Entertainment Sponsor Network —'));
+      const adClips = (window.FW2.ADS && Array.isArray(window.FW2.ADS)) ? window.FW2.ADS : [];
+      if (adClips.length > 0) {
+        const src = adClips[Math.floor(Math.random() * adClips.length)];
+        const vid = document.createElement('video');
+        vid.id = 'ad-video-el';
+        vid.src = src;
+        vid.autoplay = true;
+        vid.loop = true;
+        vid.playsInline = true;
+        vid.controls = false;
+        vid.muted = !!window.FW2.Audio.muted;
+        vid.style.width = '100%';
+        vid.style.maxHeight = '290px';
+        vid.style.borderRadius = '10px';
+        vid.style.background = '#000';
+        vid.onerror = () => {
+          body.innerHTML = '';
+          body.append(el('h2', 'ad-headline', pick.title), el('p', '', pick.body), el('p', 'dialog-subtitle', '— Fazbear Entertainment Sponsor Network —'));
+        };
+        body.appendChild(vid);
+        // Autoplay fallback if browser blocks unmuted autoplay
+        vid.play().catch(() => { vid.muted = true; vid.play().catch(() => {}); });
+        const cap = el('p', 'dialog-subtitle', `Clip: ${src.split('/').pop()} (${adClips.length} random ads loaded)`);
+        body.appendChild(cap);
+      } else {
+        body.append(el('h2', 'ad-headline', pick.title), el('p', '', pick.body), el('p', 'dialog-subtitle', '— Fazbear Entertainment Sponsor Network —'));
+      }
 
       this._adRemaining = 5;
       const skipBtn = document.getElementById('ad-skip-btn');
@@ -1243,10 +1280,10 @@
       const wrap = document.getElementById('store-content');
       wrap.innerHTML = '';
       const bundles = [
-        { id: 'pack_starter', name: 'Starter Pizza Pack', price: '$4.99', desc: '+250 Faz Tokens & +2 Pizza Slices!', run: () => { state.tokens += 250; state.inventory.pizza = (state.inventory.pizza || 0) + 2; } },
-        { id: 'pack_butters', name: 'Exotic Butters Crate', price: '$19.99', desc: '+600 Faz Tokens, +2 SP, +2 Cupcake Boxes!', run: () => { state.tokens += 600; state.skillPoints = (state.skillPoints || 0) + 2; state.inventory.cupcake_box = (state.inventory.cupcake_box || 0) + 2; } },
-        { id: 'pack_whale', name: 'Ultimate Whale Bundle', price: '$99.99', desc: '+2,000 Faz Tokens, +5 SP, +3 Mega-Cakes & +2 Faz-Revives!', run: () => { state.tokens += 2000; state.skillPoints = (state.skillPoints || 0) + 5; state.inventory.mega_cake = (state.inventory.mega_cake || 0) + 3; state.inventory.faz_revive = (state.inventory.faz_revive || 0) + 2; } },
-        { id: 'pack_noads', name: 'Remove Ads Pass', price: '$999.99', desc: 'Permanently removes all 5-second unskippable ads!', disabled: !!state.noAds, run: () => { state.noAds = true; } }
+        { id: 'starter', name: 'Starter Pizza Pack', price: '$4.99', desc: '+250 Faz Tokens & +2 Pizza Slices!', run: () => { state.tokens += 250; state.inventory.pizza = (state.inventory.pizza || 0) + 2; } },
+        { id: 'butters', name: 'Exotic Butters Crate', price: '$19.99', desc: '+600 Faz Tokens, +2 SP, +2 Cupcake Boxes!', run: () => { state.tokens += 600; state.skillPoints = (state.skillPoints || 0) + 2; state.inventory.cupcake_box = (state.inventory.cupcake_box || 0) + 2; } },
+        { id: 'whale', name: 'Ultimate Whale Bundle', price: '$99.99', desc: '+2,000 Faz Tokens, +5 SP, +3 Mega-Cakes & +2 Faz-Revives!', run: () => { state.tokens += 2000; state.skillPoints = (state.skillPoints || 0) + 5; state.inventory.mega_cake = (state.inventory.mega_cake || 0) + 3; state.inventory.faz_revive = (state.inventory.faz_revive || 0) + 2; } },
+        { id: 'noads', name: 'Remove Ads Pass', price: '$999.99', desc: 'Permanently removes all 5-second unskippable ads!', disabled: !!state.noAds, run: () => { state.noAds = true; } }
       ];
       const grid = el('div', 'card-grid');
       bundles.forEach(b => {
@@ -1254,7 +1291,8 @@
         const head = el('div', 'info-card-head');
         head.append(el('span', '', b.name), el('span', 'badge gold', b.disabled ? 'OWNED' : b.price));
         card.append(head, el('div', 'info-meta', b.desc));
-        const btn = el('button', 'btn btn-small btn-primary', b.disabled ? 'Already Claimed' : `Buy (${b.price})`);
+        const row = el('div', 'dialogue-choices');
+        const btn = el('button', 'btn btn-small btn-primary', b.disabled ? 'Already Claimed' : `Quick Buy (${b.price})`);
         btn.type = 'button';
         btn.disabled = !!b.disabled;
         btn.addEventListener('click', () => {
@@ -1272,7 +1310,14 @@
             this.openStoreDialog();
           }, 550);
         });
-        card.appendChild(btn);
+        row.appendChild(btn);
+        if (!b.disabled) {
+          const gLink = el('a', 'btn btn-small btn-secondary', 'Gredex Checkout ↗');
+          gLink.href = `gredex.html?pack=${b.id}`;
+          gLink.style.textDecoration = 'none';
+          row.appendChild(gLink);
+        }
+        card.appendChild(row);
         grid.appendChild(card);
       });
       wrap.appendChild(grid);

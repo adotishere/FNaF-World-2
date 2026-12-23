@@ -714,6 +714,18 @@ html, body {
   display: none;
 }
 
+.diff-select {
+  background: rgba(12, 16, 40, 0.94);
+  color: var(--text-main);
+  border: 1.5px solid rgba(91, 224, 255, 0.45);
+  cursor: pointer;
+  font-weight: 700;
+}
+.diff-select option {
+  background: #0d122b;
+  color: #f4f7ff;
+}
+
 /* Skin Gacha */
 .gacha-banner {
   padding: 14px 16px;

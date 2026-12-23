@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FNaF World 2: Shattered Flipside</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
   <main id="app" aria-label="FNaF World 2 Game Stage">
@@ -24,7 +24,13 @@
             <button id="btn-new-game" type="button" class="btn btn-primary">New Game</button>
             <button id="btn-continue" type="button" class="btn btn-secondary" hidden>Continue</button>
             <button id="btn-load-slot" type="button" class="btn btn-ghost">Load Save</button>
-            <button id="btn-title-mode" type="button" class="btn btn-ghost" aria-pressed="false">Mode: Normal</button>
+            <select id="title-diff-select" class="btn btn-ghost diff-select" aria-label="Difficulty Mode">
+              <option value="normal">Mode: Normal</option>
+              <option value="hard">Mode: Hard ★</option>
+              <option value="hardcore">Mode: Hardcore 💀</option>
+              <option value="nuzlocke">Mode: Nuzlocke ☠</option>
+              <option value="hc_nuz">Mode: HC+Nuzlocke 💀☠</option>
+            </select>
             <button id="btn-title-mute" type="button" class="btn btn-ghost" aria-pressed="false">Sound: On</button>
             <a href="home.html" class="btn btn-ghost">Home Hub</a>
             <a href="wiki.html" class="btn btn-secondary">Wiki</a>
@@ -233,6 +239,13 @@
       <button id="pause-enc-btn" type="button" class="btn btn-ghost">Encounters: On</button>
       <button id="pause-ads-btn" type="button" class="btn btn-ghost">Ads: On (5s)</button>
       <button id="pause-event-btn" type="button" class="btn btn-ghost">Event: Both</button>
+      <select id="pause-diff-select" class="btn btn-ghost diff-select" aria-label="Change Difficulty">
+        <option value="normal">Diff: Normal</option>
+        <option value="hard">Diff: Hard ★</option>
+        <option value="hardcore">Diff: Hardcore 💀</option>
+        <option value="nuzlocke">Diff: Nuzlocke ☠</option>
+        <option value="hc_nuz">Diff: HC+Nuzlocke 💀☠</option>
+      </select>
       <button id="pause-arcade-btn" type="button" class="btn btn-secondary">Cupcake Dash</button>
       <button id="pause-full-btn" type="button" class="btn btn-ghost">Fullscreen</button>
       <button id="pause-store-btn" type="button" class="btn btn-secondary">Fake Store ($)</button>
@@ -332,14 +345,14 @@
   </dialog>
 
   <!-- Ordered classic scripts so double-clicking index.html works via file:// too -->
-  <script src="src/audio.js"></script>
-  <script src="src/ads.js"></script>
-  <script src="src/data.js"></script>
-  <script src="src/endings.js"></script>
-  <script src="src/sprites.js"></script>
-  <script src="src/maps.js"></script>
-  <script src="src/battle.js"></script>
-  <script src="src/ui.js"></script>
-  <script src="src/game.js"></script>
+  <script src="src/audio.js?v=3"></script>
+  <script src="src/ads.js?v=3"></script>
+  <script src="src/data.js?v=3"></script>
+  <script src="src/endings.js?v=3"></script>
+  <script src="src/sprites.js?v=3"></script>
+  <script src="src/maps.js?v=3"></script>
+  <script src="src/battle.js?v=3"></script>
+  <script src="src/ui.js?v=3"></script>
+  <script src="src/game.js?v=3"></script>
 </body>
 </html>

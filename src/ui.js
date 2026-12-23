@@ -34,23 +34,31 @@
       document.getElementById('btn-new-game').addEventListener('click', () => window.FW2.Game.startNewGame());
       document.getElementById('btn-continue').addEventListener('click', () => window.FW2.Game.continueLatest());
       document.getElementById('btn-load-slot').addEventListener('click', () => this.openSaveDialog('load'));
-      document.getElementById('btn-title-mode').addEventListener('click', () => {
-        const order = ['normal', 'hard', 'hardcore', 'nuzlocke', 'hc_nuz'];
-        const labels = {
-          normal: 'Mode: Normal',
-          hard: 'Mode: Hard ★',
-          hardcore: 'Mode: Hardcore 💀',
-          nuzlocke: 'Mode: Nuzlocke ☠',
-          hc_nuz: 'Mode: HC+Nuzlocke 💀☠'
-        };
-        const cur = window.FW2.Game.selectedDifficulty || 'normal';
-        const next = order[(order.indexOf(cur) + 1) % order.length];
-        window.FW2.Game.selectedDifficulty = next;
-        const b = document.getElementById('btn-title-mode');
-        b.textContent = labels[next];
-        b.setAttribute('aria-pressed', next !== 'normal' ? 'true' : 'false');
-        window.FW2.Audio.sfx('select');
-      });
+      const titleDiffSel = document.getElementById('title-diff-select');
+      if (titleDiffSel) {
+        titleDiffSel.value = window.FW2.Game.selectedDifficulty || 'normal';
+        titleDiffSel.addEventListener('change', () => {
+          window.FW2.Game.selectedDifficulty = titleDiffSel.value;
+          const pSel = document.getElementById('pause-diff-select');
+          if (pSel) pSel.value = titleDiffSel.value;
+          window.FW2.Audio.sfx('select');
+        });
+      }
+      const pauseDiffSel = document.getElementById('pause-diff-select');
+      if (pauseDiffSel) {
+        pauseDiffSel.addEventListener('change', () => {
+          const s = window.FW2.Game.state;
+          window.FW2.Game.selectedDifficulty = pauseDiffSel.value;
+          if (titleDiffSel) titleDiffSel.value = pauseDiffSel.value;
+          if (s) {
+            s.difficulty = pauseDiffSel.value;
+            this.updateHUD(s, window.FW2.Game.maps[s.currentMap]);
+            window.FW2.Game.autoSave();
+            this.toast(`Difficulty: ${pauseDiffSel.options[pauseDiffSel.selectedIndex].text.replace('Diff: ', '')}`, 'gold');
+          }
+          window.FW2.Audio.sfx('select');
+        });
+      }
       document.getElementById('btn-title-mute').addEventListener('click', () => this.toggleMuteUI());
 
       // HUD buttons
@@ -1266,6 +1274,8 @@
       const evb = document.getElementById('pause-event-btn');
       const labels = { both: 'Event: Both', halloween: 'Event: Halloween', christmas: 'Event: Xmas', off: 'Event: Off' };
       if (evb && s) evb.textContent = labels[s.eventTheme || 'both'] || 'Event: Both';
+      const pds = document.getElementById('pause-diff-select');
+      if (pds && s) pds.value = s.difficulty || 'normal';
       const dlg = document.getElementById('pause-dialog');
       if (!dlg.open) dlg.showModal();
     },

@@ -358,11 +358,17 @@
         }
         this.activeAudio = el;
         this.currentTrack = track;
+        this._pendingTrack = null;
         if (!this.muted) {
           const p = el.play();
           if (p && p.catch) {
-            p.catch(() => {
-              // If browser blocks autoplay or file is unavailable, fall back to synth
+            p.catch((err) => {
+              // If blocked by autoplay policy, wait for first user gesture instead of overriding with chiptune synth!
+              if (err && err.name === 'NotAllowedError') {
+                this._pendingTrack = track;
+                return;
+              }
+              // Only fall back to chiptune synth if the .m4a actually failed to load/decode
               if (this.activeAudio === el && el.paused) this.startSynthMusic(track);
             });
           }
@@ -370,6 +376,20 @@
         return;
       }
       this.startSynthMusic(track);
+    },
+
+    unlockOnGesture() {
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      if (this._pendingTrack && !this.muted) {
+        const t = this._pendingTrack;
+        this._pendingTrack = null;
+        this.playMusic(t);
+      } else if (this.activeAudio && !this.activeAudio._broken && this.activeAudio.paused && this.currentTrack && !this.muted) {
+        if (this.seqTimer) { clearInterval(this.seqTimer); this.seqTimer = null; }
+        this.activeAudio.play().catch(() => {});
+      }
     },
 
     startSynthMusic(track) {
@@ -471,5 +491,11 @@
   };
 
   AudioEngine.loadMutePref();
+  // Auto-unlock local .m4a music & Web Audio on the very first click or keypress
+  const _unlockOnce = () => AudioEngine.unlockOnGesture();
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('pointerdown', _unlockOnce, { passive: true });
+    window.addEventListener('keydown', _unlockOnce, { passive: true });
+  }
   window.FW2.Audio = AudioEngine;
 })();

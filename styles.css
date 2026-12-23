@@ -414,6 +414,125 @@ html, body {
   font: 700 0.9rem var(--font-mono);
 }
 
+.store-fineprint {
+  margin: 4px 0 0;
+  font-size: 0.68rem;
+  color: rgba(176, 186, 216, 0.55);
+  text-align: right;
+}
+
+/* Full-screen "A NEW CHALLENGER HAS ARRIVED!" Flashbang */
+.challenger-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #ffffff;
+  animation: flashbang-strobe 0.28s steps(2) 5, flashbang-bg 1.8s ease forwards;
+  pointer-events: auto;
+}
+
+.challenger-flash[hidden] {
+  display: none;
+}
+
+.challenger-rays {
+  position: absolute;
+  width: 160%;
+  height: 160%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0.95) 0deg 10deg,
+    rgba(255, 59, 107, 0.85) 10deg 20deg
+  );
+  animation: rays-spin 2.4s linear infinite;
+}
+
+.challenger-flash-img {
+  position: relative;
+  width: 240px;
+  height: 240px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 28px #000) contrast(1.25);
+  animation: challenger-zoom 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
+  z-index: 2;
+}
+
+.challenger-flash-text {
+  position: absolute;
+  inset: auto 0 10% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  transform: rotate(-3deg);
+  z-index: 3;
+}
+
+.challenger-top {
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 900;
+  letter-spacing: 0.28em;
+  color: #fff;
+  background: #ff2244;
+  padding: 4px 14px;
+  border-radius: 6px;
+}
+
+.challenger-main {
+  font-size: clamp(1.5rem, 4.2vw, 2.75rem);
+  font-weight: 900;
+  color: #ffe45e;
+  text-shadow: 0 5px 0 #14081f, 0 0 24px rgba(255, 255, 255, 0.95);
+  padding: 0 16px;
+}
+
+.challenger-sub {
+  font-size: 1.2rem;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 0 3px 0 #14081f;
+}
+
+@keyframes flashbang-strobe {
+  0% { filter: brightness(2.6) saturate(0.2); }
+  50% { filter: brightness(1.0) saturate(1.4); }
+  100% { filter: brightness(2.2) saturate(0.5); }
+}
+
+@keyframes flashbang-bg {
+  0% { background: #ffffff; }
+  45% { background: #fff5cc; }
+  100% { background: #1a0826; }
+}
+
+@keyframes rays-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes challenger-zoom {
+  0% { transform: scale(0.15) rotate(-18deg); opacity: 0; }
+  70% { transform: scale(1.18) rotate(3deg); opacity: 1; }
+  100% { transform: scale(1.0) rotate(0deg); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .challenger-flash {
+    animation: none;
+    background: #1a0826;
+  }
+  .challenger-rays {
+    animation: none;
+  }
+  .challenger-flash-img {
+    animation: none;
+  }
+}
+
 /* Overworld Party Strip */
 .party-strip {
   position: absolute;

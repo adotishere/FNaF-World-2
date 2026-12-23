@@ -98,6 +98,17 @@
         <div id="battle-items-drawer" class="battle-items-drawer" hidden></div>
       </section>
 
+      <!-- Full-Screen "A NEW CHALLENGER HAS ARRIVED!" Flashbang Overlay -->
+      <section id="challenger-flash" class="challenger-flash" hidden aria-live="assertive" aria-label="New Challenger Arrival">
+        <div class="challenger-rays" aria-hidden="true"></div>
+        <img id="challenger-flash-img" class="challenger-flash-img" src="" alt="">
+        <div class="challenger-flash-text">
+          <span class="challenger-top">WARNING!</span>
+          <span class="challenger-main">A NEW CHALLENGER HAS ARRIVED!</span>
+          <span id="challenger-flash-name" class="challenger-sub"></span>
+        </div>
+      </section>
+
       <!-- Touch Controls for small viewports -->
       <div id="touch-controls" class="touch-controls" hidden aria-label="Touch Controls">
         <div class="dpad">
@@ -208,6 +219,7 @@
       <button id="pause-mute-btn" type="button" class="btn btn-ghost">Toggle Audio</button>
       <button id="pause-atb-btn" type="button" class="btn btn-ghost">ATB: Active</button>
       <button id="pause-enc-btn" type="button" class="btn btn-ghost">Encounters: On</button>
+      <button id="pause-ads-btn" type="button" class="btn btn-ghost">Ads: On (5s)</button>
       <button id="pause-event-btn" type="button" class="btn btn-ghost">Event: Both</button>
       <button id="pause-arcade-btn" type="button" class="btn btn-secondary">Cupcake Dash</button>
       <button id="pause-store-btn" type="button" class="btn btn-secondary">Fake Store ($)</button>
@@ -242,28 +254,28 @@
     </div>
   </dialog>
 
-  <!-- 5-Second Unskippable Parody Ad Dialog -->
+  <!-- 5-Second Unskippable Ad Dialog -->
   <dialog id="ad-dialog" class="game-dialog" closedby="none" aria-labelledby="ad-dialog-title">
     <div class="dialog-header">
       <div>
-        <h1 id="ad-dialog-title">SPONSORED PARODY AD</h1>
-        <p class="dialog-subtitle">100% fake in-universe joke ad — no real sponsor or tracking.</p>
+        <h1 id="ad-dialog-title">SPONSORED AD</h1>
+        <p class="dialog-subtitle">Support Fazbear Entertainment by watching this quick message!</p>
       </div>
       <span id="ad-countdown-pill" class="badge gold">Skip in 5s</span>
     </div>
     <div id="ad-body" class="ad-body"></div>
     <div class="ending-actions">
-      <button id="ad-remove-link" type="button" class="btn btn-small btn-secondary">Remove Ads ($999.99 Fake)</button>
+      <button id="ad-remove-link" type="button" class="btn btn-small btn-secondary">Remove Ads ($999.99)</button>
       <button id="ad-skip-btn" type="button" class="btn btn-primary" disabled>Wait 5s...</button>
     </div>
   </dialog>
 
-  <!-- Fake Microtransactions Store Dialog (100% Parody / Free) -->
+  <!-- Fazbear Premium Store Dialog -->
   <dialog id="store-dialog" class="game-dialog dialog-wide" aria-labelledby="store-dialog-title">
     <div class="dialog-header">
       <div>
-        <h1 id="store-dialog-title">Fazbear Premium Store (100% FAKE)</h1>
-        <p class="dialog-subtitle">Parody store! ZERO real money charged — no credit cards, completely free in-game joke bundles.</p>
+        <h1 id="store-dialog-title">Fazbear Premium Store</h1>
+        <p class="dialog-subtitle">Upgrade your Animatronica squad with exclusive bundles &amp; VIP perks!</p>
       </div>
       <form method="dialog">
         <button type="submit" value="close" class="btn btn-small btn-ghost" autofocus>Close</button>
@@ -271,6 +283,7 @@
     </div>
     <div id="store-status-bar" class="info-meta"></div>
     <div id="store-content" class="dialog-scroll"></div>
+    <p class="store-fineprint">Simulated in-game store — no real payment processor or charges.</p>
   </dialog>
 
   <!-- Password-Protected Cheat / Tester Menu Dialog -->

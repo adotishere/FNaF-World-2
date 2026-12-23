@@ -31,12 +31,21 @@
     onComplete: null,
     phaseTriggered: {},
 
+    isHardDifficulty(state) {
+      return state.difficulty === 'hard' || state.difficulty === 'hardcore' || state.difficulty === 'hc_nuz';
+    },
+
+    isNuzlocke(state) {
+      return state.difficulty === 'nuzlocke' || state.difficulty === 'hc_nuz';
+    },
+
     buildAlly(id, idx, state, startAtbPct = null) {
       const { CHARACTERS } = window.FW2.Data;
       const base = CHARACTERS[id];
       const st = state.roster[id];
       const stats = window.FW2.getCharStats(id, state);
-      const startHp = st.hp > 0 ? st.hp : Math.max(1, Math.round(stats.maxHp * 0.25));
+      const isPermDead = this.isNuzlocke(state) && (state.deadChars || []).includes(id);
+      const startHp = isPermDead ? 0 : (st.hp > 0 ? st.hp : Math.max(1, Math.round(stats.maxHp * 0.25)));
       const initStatuses = {};
       const skills = state.skills || [];
       if (state.equippedChips.includes('auto_shield') || skills.includes('def4')) initStatuses.shield = 2;
@@ -58,7 +67,8 @@
     },
 
     getBackupTeam(state) {
-      const others = state.unlockedChars.filter(id => !this.allies.some(a => a.id === id));
+      const dead = this.isNuzlocke(state) ? (state.deadChars || []) : [];
+      const others = state.unlockedChars.filter(id => !this.allies.some(a => a.id === id) && !dead.includes(id));
       return others.slice(0, 4);
     },
 
@@ -108,7 +118,7 @@
 
       this.allies = state.activeParty.map((id, idx) => this.buildAlly(id, idx, state));
 
-      const hard = state.difficulty === 'hard';
+      const hard = this.isHardDifficulty(state);
       this.enemies = enemyIds.map((eid, idx) => {
         const ch = window.FW2.Data.CHARACTERS[eid];
         const e = ENEMIES[eid] || (opts.isChallenger && ch ? {
@@ -238,7 +248,7 @@
       let def = opts.ignoreDef ? 0 : defender.def * (defender.statuses.defUp ? 1.32 : 1) * (defender.statuses.defDown ? 0.68 : 1);
       const skills = state.skills || [];
       const critBonus = (opts.critBonus || 0) + (opts.allyAttacking && state.equippedChips.includes('pizza_fury') ? 0.12 : 0) + (opts.allyAttacking && skills.includes('atk2') ? 0.08 : 0) + (opts.allyAttacking && skills.includes('flp4') ? 0.12 : 0);
-      const baseCrit = (!opts.allyAttacking && state.difficulty === 'hard') ? 0.18 : 0.09;
+      const baseCrit = (!opts.allyAttacking && this.isHardDifficulty(state)) ? 0.18 : 0.09;
       const isCrit = Math.random() < (baseCrit + critBonus);
       let raw = (atk * 1.65 * power) - def * 0.48;
       raw = Math.max(atk * 0.35 * power, raw);
@@ -348,9 +358,14 @@
           this.spawnFloat(t.homeX, t.homeY - 32, `+${amt}`, '#5cf29b', 18);
         }
       } else if (move.kind === 'reviveHeal') {
+        const nuz = this.isNuzlocke(state);
         this.setBanner(`${ally.name} opens ${move.name}!`);
         window.FW2.Audio.sfx('heal');
         for (const t of this.allies) {
+          if (nuz && t.hp <= 0) {
+            this.spawnFloat(t.homeX, t.homeY - 32, '☠ DEAD', '#ff5b6e', 14);
+            continue;
+          }
           const amt = Math.round(t.maxHp * move.power);
           const revived = t.hp <= 0;
           t.hp = Math.min(t.maxHp, Math.max(0, t.hp) + amt);
@@ -449,6 +464,13 @@
           this.spawnFloat(t.homeX, t.homeY - 30, `+${item.amount}`, '#5cf29b', 16);
         }
       } else if (item.kind === 'revive') {
+        if (this.isNuzlocke(state)) {
+          this.setBanner('NUZLOCKE: Fallen animatronics cannot be revived!');
+          state.inventory[itemId]++; // Refund item
+          window.FW2.Audio.sfx('cancel');
+          window.FW2.UI.refreshBattle(this, state);
+          return;
+        }
         const ko = this.allies.find(a => a.hp <= 0) || this.livingAllies().sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0];
         if (ko) {
           const amt = Math.round(ko.maxHp * item.amount);
@@ -475,7 +497,7 @@
         window.FW2.Audio.sfx('cancel');
         return;
       }
-      const fleeChance = state.difficulty === 'hard' ? 0.45 : 0.8;
+      const fleeChance = this.isHardDifficulty(state) ? 0.45 : 0.8;
       if (Math.random() < fleeChance) {
         this.setBanner('Got away safely!');
         window.FW2.Audio.sfx('confirm');
@@ -494,7 +516,7 @@
 
     checkBossPhase(foe, state) {
       if (!foe.boss || foe.hp <= 0 || this.phaseTriggered[foe.uid]) return;
-      const hard = state && state.difficulty === 'hard';
+      const hard = state && this.isHardDifficulty(state);
       const threshold = hard ? 0.6 : 0.5;
       if (foe.hp <= foe.maxHp * threshold) {
         this.phaseTriggered[foe.uid] = true;
@@ -551,7 +573,7 @@
         this.shake = Math.max(this.shake, foe.boss ? 8 : 5);
         window.FW2.Audio.sfx(isCrit ? 'crit' : 'hit');
 
-        const stChance = state.difficulty === 'hard' ? 0.72 : 0.45;
+        const stChance = this.isHardDifficulty(state) ? 0.72 : 0.45;
         if (move.status && ally.hp > 0 && Math.random() < stChance) {
           this.addStatus(ally, move.status, 2, true, state);
         }
@@ -561,15 +583,23 @@
           foe.hp = Math.max(0, foe.hp - ref);
           this.spawnFloat(foe.homeX, foe.homeY - 22, `-${ref}`, '#ffd45c', 12);
         }
-        // Auto-Gift chip
-        if (ally.hp <= 0 && state.equippedChips.includes('auto_gift') && !this.autoGiftUsed) {
+        // Auto-Gift chip (disabled on Nuzlocke!)
+        if (ally.hp <= 0 && !this.isNuzlocke(state) && state.equippedChips.includes('auto_gift') && !this.autoGiftUsed) {
           this.autoGiftUsed = true;
           ally.hp = Math.round(ally.maxHp * 0.48);
           this.spawnFloat(ally.homeX, ally.homeY - 46, 'AUTO-GIFT!', '#ffd45c', 15);
           window.FW2.Audio.sfx('heal');
         }
+        // Nuzlocke permadeath mark
+        if (ally.hp <= 0 && this.isNuzlocke(state)) {
+          state.deadChars = state.deadChars || [];
+          if (!state.deadChars.includes(ally.id)) {
+            state.deadChars.push(ally.id);
+            this.spawnFloat(ally.homeX, ally.homeY - 48, '☠ PERMADEATH!', '#ff2244', 16);
+          }
+        }
       }
-      foe.atb = (state.difficulty === 'hard' && foe.boss && foe.phase2 && Math.random() < 0.3) ? 68 : 0;
+      foe.atb = (this.isHardDifficulty(state) && foe.boss && foe.phase2 && Math.random() < 0.3) ? 68 : 0;
       this.checkEnd(state);
     },
 
@@ -650,7 +680,7 @@
           xp = Math.round(xp * 1.25);
           tokens = Math.round(tokens * 1.25);
         }
-        if (state.difficulty === 'hard') {
+        if (this.isHardDifficulty(state)) {
           xp = Math.round(xp * 2.0);
           tokens = Math.round(tokens * 2.0);
         }
@@ -666,9 +696,21 @@
           const gain = isActive ? xp : Math.round(xp * 0.75);
           if (window.FW2.awardXp(id, gain, state)) leveled.push(window.FW2.Data.CHARACTERS[id].name);
         }
-        // Sync back HP (keep minimum 1 if won so exploration stays smooth)
+        // Sync back HP (and permadeath removal in Nuzlocke!)
+        const nuz = this.isNuzlocke(state);
         for (const a of this.allies) {
-          state.roster[a.id].hp = Math.max(1, a.hp);
+          if (nuz && (a.hp <= 0 || (state.deadChars || []).includes(a.id))) {
+            state.roster[a.id].hp = 0;
+            state.deadChars = state.deadChars || [];
+            if (!state.deadChars.includes(a.id)) state.deadChars.push(a.id);
+            state.activeParty = state.activeParty.filter(id => id !== a.id);
+          } else {
+            state.roster[a.id].hp = Math.max(1, a.hp);
+          }
+        }
+        if (nuz && state.activeParty.length === 0) {
+          const alive = state.unlockedChars.filter(id => !(state.deadChars || []).includes(id));
+          if (alive.length) state.activeParty.push(alive[0]);
         }
         this.setBanner(
           `VICTORY! +${xp} XP · +${tokens} T${leveled.length ? ` · LEVEL UP: ${leveled.join(', ')}!` : ''}`,
@@ -731,7 +773,7 @@
           const speedMult = a.statuses.spdUp ? 1.45 : 1;
           a.atb = Math.min(100, a.atb + (14 + a.spd * 1.15) * speedMult * dt);
         }
-        const hardAtbMult = state.difficulty === 'hard' ? 1.28 : 1;
+        const hardAtbMult = this.isHardDifficulty(state) ? 1.28 : 1;
         for (const e of this.enemies) {
           if (e.hp <= 0) continue;
           const speedMult = (e.statuses.spdDown ? 0.65 : 1) * hardAtbMult;

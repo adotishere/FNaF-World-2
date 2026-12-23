@@ -84,7 +84,8 @@
       skills: [],
       skillPoints: 2,
       eventTheme: 'both',
-      noAds: false
+      noAds: false,
+      deadChars: []
     };
   }
 
@@ -108,6 +109,7 @@
     if (s.skillPoints === undefined) s.skillPoints = 2;
     s.eventTheme = s.eventTheme || 'both';
     s.noAds = !!s.noAds;
+    s.deadChars = s.deadChars || [];
     return s;
   }
 
@@ -403,11 +405,14 @@
     },
 
     healWholeParty() {
+      const nuz = this.state.difficulty === 'nuzlocke' || this.state.difficulty === 'hc_nuz';
+      const dead = nuz ? (this.state.deadChars || []) : [];
       for (const id of this.state.unlockedChars) {
+        if (dead.includes(id)) continue;
         this.state.roster[id].hp = getCharStats(id, this.state).maxHp;
       }
       window.FW2.Audio.sfx('heal');
-      window.FW2.UI.toast('Party fully restored!', 'green');
+      window.FW2.UI.toast(nuz ? 'Surviving party restored! (Dead stay dead)' : 'Party fully restored!', 'green');
       window.FW2.UI.updateHUD(this.state, this.maps[this.state.currentMap]);
     },
 
@@ -664,20 +669,21 @@
             window.FW2.UI.startDialogue(hasPearl ? window.FW2.Data.DIALOGUES.omc_has_pearl : window.FW2.Data.DIALOGUES.omc_lake);
           } else if (n.kind === 'recruit') {
             const ch = window.FW2.Data.CHARACTERS[n.charId];
-            window.FW2.UI.startDialogue([
-              { speaker: ch.name, sprite: ch.id, tag: 'New Ally!', text: window.FW2.Data.RECRUIT_QUOTES[ch.id] || 'Let’s save Animatronica!' }
-            ], () => {
-              this.state.unlockedChars.push(ch.id);
-              // Match average level so recruits are immediately awesome
-              const avgLvl = Math.max(1, Math.round(this.state.activeParty.reduce((a, id) => a + this.state.roster[id].level, 0) / this.state.activeParty.length));
-              this.state.roster[ch.id].level = avgLvl;
-              this.state.roster[ch.id].hp = getCharStats(ch.id, this.state).maxHp;
-              if (this.state.activeParty.length < 4) this.state.activeParty.push(ch.id);
-              window.FW2.Audio.sfx('levelup');
-              window.FW2.UI.toast(`${ch.name} joined your squad!`, 'gold');
-              this.checkAchievements();
-              window.FW2.UI.updateHUD(this.state, mapDef);
-              this.autoSave();
+            window.FW2.UI.triggerChallengerFlash(ch.id, () => {
+              window.FW2.UI.startDialogue([
+                { speaker: ch.name, sprite: ch.id, tag: 'New Ally!', text: window.FW2.Data.RECRUIT_QUOTES[ch.id] || 'Let’s save Animatronica!' }
+              ], () => {
+                this.state.unlockedChars.push(ch.id);
+                const avgLvl = Math.max(1, Math.round(this.state.activeParty.reduce((a, id) => a + this.state.roster[id].level, 0) / Math.max(1, this.state.activeParty.length)));
+                this.state.roster[ch.id].level = avgLvl;
+                this.state.roster[ch.id].hp = getCharStats(ch.id, this.state).maxHp;
+                if (this.state.activeParty.length < 4) this.state.activeParty.push(ch.id);
+                window.FW2.Audio.sfx('levelup');
+                window.FW2.UI.toast(`${ch.name} joined your squad!`, 'gold');
+                this.checkAchievements();
+                window.FW2.UI.updateHUD(this.state, mapDef);
+                this.autoSave();
+              });
             });
           }
           return;
@@ -739,6 +745,16 @@
     onBattleComplete(result, bossMeta, mobId) {
       const mapDef = this.maps[this.state.currentMap];
       if (result === 'lose') {
+        const isHardcore = this.state.difficulty === 'hardcore' || this.state.difficulty === 'hc_nuz';
+        if (isHardcore) {
+          try { localStorage.removeItem(SAVE_PREFIX + 1); } catch (_) {}
+          this.state = null;
+          this.mode = 'title';
+          window.FW2.UI.setScreen('title');
+          window.FW2.Audio.playMusic('title');
+          window.FW2.UI.toast('HARDCORE GAME OVER — Save Permanently Deleted!', 'red');
+          return;
+        }
         this.healWholeParty();
         this.warpTo('hills', 4, 7);
         window.FW2.UI.toast('Returned to Fazbear Hills — party restored!', 'red');
@@ -758,10 +774,11 @@
             const ch = window.FW2.Data.CHARACTERS[pickId];
             this.mode = 'overworld';
             window.FW2.UI.setScreen('overworld');
-            window.FW2.Audio.sfx('challenger');
-            window.FW2.UI.startDialogue([
-              { speaker: 'NEW CHALLENGER!', sprite: pickId, tag: 'Duel!', text: `${ch.name} leaps out to test your squad! "Defeat me and I'll join your team!"` }
-            ], () => this.startChallengerBattle(pickId));
+            window.FW2.UI.triggerChallengerFlash(pickId, () => {
+              window.FW2.UI.startDialogue([
+                { speaker: 'NEW CHALLENGER!', sprite: pickId, tag: 'Duel!', text: `${ch.name} leaps out to test your squad! "Defeat me and I'll join your team!"` }
+              ], () => this.startChallengerBattle(pickId));
+            });
             return;
           }
         }
@@ -813,10 +830,6 @@
       window.FW2.UI.setScreen('overworld');
       window.FW2.UI.updateHUD(this.state, mapDef);
       window.FW2.Audio.playMusic(mapDef.music);
-      // 5-second unskippable parody ad after every 2nd normal battle win (unless removed in Fake Store!)
-      if (result === 'win' && !bossMeta && !this.state.noAds && (this.state.battlesWon % 2) === 0 && !window.FW2.UI.isDialogueOpen()) {
-        window.FW2.UI.showParodyAd();
-      }
     },
 
     afterEndingContinue() {

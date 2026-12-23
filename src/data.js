@@ -252,6 +252,68 @@
         { name: 'Phase Shift', color: 'green', kind: 'buff', target: 'allAllies', buff: ['shield', 'spdUp', 'mimic'], turns: 2, desc: 'Shield + Haste + Mimic Echo!' },
         { name: 'Gift Boxes', color: 'pink', kind: 'reviveHeal', target: 'allAllies', power: 0.65, desc: 'Revive all fallen allies & heal!' }
       ]
+    },
+    // --- Halloween Update ("Frightfest") ---
+    jack_o_bonnie: {
+      id: 'jack_o_bonnie', name: 'Jack-O-Bonnie', group: 'Halloween', role: 'Pyro',
+      body: '#e66c1a', belly: '#ffd45c', accent: '#2c1408', eye: '#fff078',
+      hp: 158, atk: 36, def: 18, spd: 25,
+      moves: [
+        { name: 'Jack-O-Bomb', color: 'orange', kind: 'damage', target: 'allEnemies', power: 1.24, status: 'poison', turns: 3, sfx: 'pizza', desc: 'Exploding pumpkins scorch all foes!' },
+        { name: 'Ember Riff', color: 'red', kind: 'damage', target: 'enemy', power: 1.95, critBonus: 0.2, sfx: 'guitar', desc: 'Blazing high-crit guitar slash.' },
+        { name: 'Harvest Glow', color: 'green', kind: 'buff', target: 'allAllies', buff: ['atkUp', 'regen'], turns: 3, healPct: 0.16, desc: 'Party ATK↑ + Warm Heal Regen.' }
+      ]
+    },
+    nightmarionne: {
+      id: 'nightmarionne', name: 'Nightmarionne', group: 'Halloween', role: 'Reaper',
+      body: '#181420', belly: '#f0ecf5', accent: '#9d63ff', eye: '#ffffff',
+      hp: 156, atk: 38, def: 19, spd: 29,
+      moves: [
+        { name: 'Soul Slash', color: 'purple', kind: 'damage', target: 'enemy', power: 2.25, ignoreDef: true, sfx: 'jumpscare', desc: 'Ignores enemy DEF completely!' },
+        { name: 'Void Echo', color: 'cyan', kind: 'damage', target: 'allEnemies', power: 1.28, status: 'atkDown', turns: 3, sfx: 'glitch', desc: 'Weakens every enemy on screen.' },
+        { name: 'Gift Boxes', color: 'pink', kind: 'reviveHeal', target: 'allAllies', power: 0.65, desc: 'Revive all fallen allies & heal!' }
+      ]
+    },
+    grim_foxy: {
+      id: 'grim_foxy', name: 'Grim Foxy', group: 'Halloween', role: 'Inferno',
+      body: '#d9481c', belly: '#ff9632', accent: '#240b06', eye: '#fff078',
+      hp: 150, atk: 39, def: 17, spd: 30,
+      moves: [
+        { name: 'Blaze Hook', color: 'red', kind: 'damage', target: 'enemy', power: 0.92, hits: 3, critBonus: 0.18, sfx: 'crit', desc: 'Triple flaming hook flurry!' },
+        { name: 'Cinder Storm', color: 'orange', kind: 'damage', target: 'allEnemies', power: 1.26, status: 'defDown', turns: 3, sfx: 'pizza', desc: 'Shreds DEF of all enemies.' },
+        { name: 'Fright', color: 'purple', kind: 'damage', target: 'enemy', power: 1.45, status: 'stun', turns: 1, sfx: 'jumpscare', desc: 'Terrifying stun strike.' }
+      ]
+    },
+    // --- Christmas Update ("Winterfest") ---
+    santa_freddy: {
+      id: 'santa_freddy', name: 'Santa Freddy', group: 'Christmas', role: 'Captain',
+      body: '#c92a3e', belly: '#f4f7ff', accent: '#ffd45c', eye: '#5be0ff',
+      hp: 178, atk: 35, def: 21, spd: 22,
+      moves: [
+        { name: 'Gift Storm', color: 'orange', kind: 'damage', target: 'allEnemies', power: 1.28, sfx: 'pizza', desc: 'Rains flying present boxes on all foes!' },
+        { name: 'Hot Cocoa', color: 'pink', kind: 'reviveHeal', target: 'allAllies', power: 0.62, desc: 'Warm mug revives & heals whole team!' },
+        { name: 'Ho-Ho-Ho!', color: 'green', kind: 'buff', target: 'allAllies', buff: ['atkUp', 'defUp', 'shield'], turns: 3, desc: 'Massive festive team buff & shield!' }
+      ]
+    },
+    frost_bonnie: {
+      id: 'frost_bonnie', name: 'Frost Bonnie', group: 'Christmas', role: 'Glacier',
+      body: '#52c2f5', belly: '#e8f8ff', accent: '#1d4c82', eye: '#ffffff',
+      hp: 158, atk: 34, def: 20, spd: 26,
+      moves: [
+        { name: 'Blizzard Riff', color: 'cyan', kind: 'damage', target: 'allEnemies', power: 1.25, status: 'spdDown', turns: 3, sfx: 'guitar', desc: 'Freezing chord slows enemy ATB!' },
+        { name: 'Icicle Crash', color: 'red', kind: 'damage', target: 'enemy', power: 2.0, status: 'stun', turns: 1, sfx: 'crit', desc: 'Heavy frost slam can freeze foe!' },
+        { name: 'Snow Shield', color: 'green', kind: 'buff', target: 'allAllies', buff: ['shield', 'spdUp'], turns: 3, desc: 'Frost Shield + Haste for party.' }
+      ]
+    },
+    elf_chica: {
+      id: 'elf_chica', name: 'Elf Chica', group: 'Christmas', role: 'Support+',
+      body: '#32b85c', belly: '#ff526c', accent: '#ffd45c', eye: '#5be0ff',
+      hp: 152, atk: 30, def: 19, spd: 27,
+      moves: [
+        { name: 'Cookie Feast', color: 'pink', kind: 'heal', target: 'allAllies', power: 0.65, desc: 'Giant festive heal for the whole squad!' },
+        { name: 'Candy Barrage', color: 'orange', kind: 'damage', target: 'allEnemies', power: 1.15, status: 'atkDown', turns: 3, sfx: 'pizza', desc: 'Peppermints weaken all enemies.' },
+        { name: 'Jingle Mimic', color: 'cyan', kind: 'buff', target: 'allAllies', buff: ['mimic', 'atkUp'], turns: 2, desc: 'Mimic Echo + ATK↑ for everyone!' }
+      ]
     }
   };
 
@@ -263,7 +325,11 @@
     glitch_tonic: { id: 'glitch_tonic', name: 'Glitch Tonic', cost: 55, target: 'allAllies', kind: 'buff', buff: ['atkUp', 'spdUp'], turns: 3, desc: 'Party ATK & SPD boost for 3 turns.' },
     shield_shake: { id: 'shield_shake', name: 'Iron Shake', cost: 60, target: 'allAllies', kind: 'buff', buff: ['shield', 'defUp'], turns: 3, desc: 'Party Shield & DEF up for 3 turns.' },
     golden_ticket: { id: 'golden_ticket', name: 'Coliseum Pass', cost: 0, key: true, desc: 'Awarded for clearing the Fazbear Coliseum Boss Rush.' },
-    red_pearl: { id: 'red_pearl', name: 'Red Pearl', cost: 0, key: true, desc: 'A glowing crimson pearl fished from Lilygear Lake. Opens Sub-Level 4.' }
+    red_pearl: { id: 'red_pearl', name: 'Red Pearl', cost: 0, key: true, desc: 'A glowing crimson pearl fished from Lilygear Lake. Opens Sub-Level 4.' },
+    candy_bucket: { id: 'candy_bucket', name: 'Candy Bucket', cost: 70, target: 'allAllies', kind: 'heal', amount: 240, desc: 'Halloween treat! Heals whole party 240 HP.' },
+    hot_cocoa: { id: 'hot_cocoa', name: 'Hot Cocoa', cost: 75, target: 'allAllies', kind: 'buff', buff: ['shield', 'regen'], turns: 3, desc: 'Winterfest mug! Party Shield + Regen.' },
+    pumpkin_crown: { id: 'pumpkin_crown', name: 'Pumpkin Crown', cost: 0, key: true, desc: 'Trophy from defeating Jack-O-King in the Pumpkin Patch.' },
+    star_ornament: { id: 'star_ornament', name: 'Star Ornament', cost: 0, key: true, desc: 'Trophy from defeating Frost-Krampus in Santa’s Toyland.' }
   };
 
   const CHIPS = {
@@ -293,7 +359,8 @@
     ufo_laser: { id: 'ufo_laser', name: 'UFO-Laser', cost: 220, color: '#ff5b6e', interval: 6.8, kind: 'aoe', power: 42, desc: 'Sweeps all enemies with plasma.' },
     mega_med: { id: 'mega_med', name: 'Pearl-Med', cost: 230, color: '#7affd4', interval: 5.4, kind: 'healAll', power: 42, desc: 'Heals the ENTIRE party periodically.' },
     boss_drain: { id: 'boss_drain', name: 'Drain-Byte', cost: 250, color: '#9d63ff', interval: 5.0, kind: 'drain', power: 55, desc: 'Drains enemy HP & heals weakest ally.' },
-    rainbow_fan: { id: 'rainbow_fan', name: 'Neon-Fan', cost: 290, color: '#5be0ff', interval: 6.0, kind: 'aoe', power: 62, desc: 'Rainbow laser storm hits all foes!' }
+    rainbow_fan: { id: 'rainbow_fan', name: 'Neon-Fan', cost: 290, color: '#5be0ff', interval: 6.0, kind: 'aoe', power: 62, desc: 'Rainbow laser storm hits all foes!' },
+    candy_bot: { id: 'candy_bot', name: 'Candy-Bot', cost: 240, color: '#ff9632', interval: 5.0, kind: 'drain', power: 58, desc: 'Halloween/Xmas drone drains HP & heals!' }
   };
 
   const ENEMIES = {
@@ -417,6 +484,18 @@
       color: '#ff9632', style: 'boss_malware', clock: 'void', desc: 'Halloween phantom queen guarding the 8th Core Clock!',
       moves: [{ name: 'Pumpkin Nova', power: 1.14, aoe: true, status: 'poison' }, { name: 'Void Scream', power: 1.42, status: 'stun' }, { name: 'Ectoplasm', power: 1.05, aoe: true }],
       phaseLine: 'Geist-Matriarch laughs across the void — the 8th Clock trembles!'
+    },
+    boss_jackoking: {
+      id: 'boss_jackoking', name: 'Jack-O-King', boss: true, hp: 1650, atk: 46, def: 22, spd: 23, xp: 620, tokens: 480,
+      color: '#ff7b1c', style: 'boss_malware', seasonal: 'halloween', desc: 'Monarch of the Pumpkin Patch — burns with autumn fire!',
+      moves: [{ name: 'Inferno Squash', power: 1.16, aoe: true, status: 'poison' }, { name: 'Lantern Cleave', power: 1.42 }, { name: 'Spooky Hex', power: 1.02, aoe: true, status: 'defDown' }],
+      phaseLine: 'Jack-O-King blazes bright orange! "TRICK OR DEFEAT!"'
+    },
+    boss_krampus: {
+      id: 'boss_krampus', name: 'Frost-Krampus', boss: true, hp: 1750, atk: 48, def: 24, spd: 24, xp: 650, tokens: 500,
+      color: '#6ce2ff', style: 'boss_frost', seasonal: 'christmas', desc: 'Colossal winter guardian ruling Santa’s Toyland!',
+      moves: [{ name: 'Coal Storm', power: 1.15, aoe: true, status: 'spdDown' }, { name: 'Sleigh Smash', power: 1.44, status: 'stun' }, { name: 'Blizzard Howl', power: 1.05, aoe: true }],
+      phaseLine: 'Frost-Krampus shakes icicles from its coat! "NAUGHTY LIST!"'
     }
   };
 
@@ -475,7 +554,29 @@
     { id: 'arcade_star', name: 'Cupcake Ace', desc: 'Score 15+ in Cupcake Dash arcade mini-game.' },
     { id: 'random_ambush', name: 'Sudden Static', desc: 'Win a random overworld chance encounter.' },
     { id: 'challenger_win', name: 'Duelist', desc: 'Defeat a NEW CHALLENGER duel!' },
-    { id: 'hard_clear', name: 'Crown of Steel', desc: 'Defeat NULL-BEAR on Hard Mode.' }
+    { id: 'hard_clear', name: 'Crown of Steel', desc: 'Defeat NULL-BEAR on Hard Mode.' },
+    { id: 'skill_first', name: 'Power Up!', desc: 'Unlock your first Skill Tree node.' },
+    { id: 'skill_max', name: 'Grandmaster', desc: 'Unlock 8+ Skill Tree nodes.' },
+    { id: 'halloween_clear', name: 'Pumpkin Royalty', desc: 'Defeat Jack-O-King in Pumpkin Patch.' },
+    { id: 'christmas_clear', name: 'Winter Hero', desc: 'Defeat Frost-Krampus in Santa’s Toyland.' }
+  ];
+
+  const SKILL_TREE = [
+    // Striker branch (Red)
+    { id: 'atk1', branch: 'Striker', tier: 1, cost: 1, req: null, name: 'Sharp Claws', color: '#ff5b6e', desc: '+10% party ATK permanently.' },
+    { id: 'atk2', branch: 'Striker', tier: 2, cost: 1, req: 'atk1', name: 'Crit Spark', color: '#ff5b6e', desc: '+8% critical hit chance.' },
+    { id: 'atk3', branch: 'Striker', tier: 3, cost: 2, req: 'atk2', name: 'Power Surge', color: '#ff5b6e', desc: '+15% total skill & attack damage.' },
+    { id: 'atk4', branch: 'Striker', tier: 4, cost: 2, req: 'atk3', name: 'Apex Strike', color: '#ff5b6e', desc: '+20% party ATK permanently!' },
+    // Guardian branch (Green)
+    { id: 'def1', branch: 'Guardian', tier: 1, cost: 1, req: null, name: 'Plush Plating', color: '#5cf29b', desc: '+12% Max HP for all heroes.' },
+    { id: 'def2', branch: 'Guardian', tier: 2, cost: 1, req: 'def1', name: 'Reinforced Endo', color: '#5cf29b', desc: '+12% party DEF permanently.' },
+    { id: 'def3', branch: 'Guardian', tier: 3, cost: 2, req: 'def2', name: 'Battle Regen', color: '#5cf29b', desc: 'Recover 5% HP each ally turn.' },
+    { id: 'def4', branch: 'Guardian', tier: 4, cost: 2, req: 'def3', name: 'Unbreakable', color: '#5cf29b', desc: '+20% Max HP & start battles shielded!' },
+    // Flipside branch (Cyan)
+    { id: 'flp1', branch: 'Flipside', tier: 1, cost: 1, req: null, name: 'Swift Gears', color: '#5be0ff', desc: '+12% SPD & faster ATB charge.' },
+    { id: 'flp2', branch: 'Flipside', tier: 2, cost: 1, req: 'flp1', name: 'Treasure Eye', color: '#5be0ff', desc: '+25% XP & Faz Tokens from battles.' },
+    { id: 'flp3', branch: 'Flipside', tier: 3, cost: 2, req: 'flp2', name: 'Byte Overclock', color: '#5be0ff', desc: 'Equipped Bytes fire 22% faster.' },
+    { id: 'flp4', branch: 'Flipside', tier: 4, cost: 2, req: 'flp3', name: 'Master Hacker', color: '#5be0ff', desc: '+12% ALL stats & +12% Crit!' }
   ];
 
   const DIALOGUES = {
@@ -558,11 +659,17 @@
     funtime_foxy: 'Showtime! Nobody heals in style quite like me!',
     ennard: 'All of us agreed — this world deserves to stay online.',
     golden_freddy: 'IT’S ME. You found the hidden Flipside seam. Let me lend my strength.',
-    shadow_bonnie: '01001000 01001001. The code calls for balance. I’ll guide you through the void.'
+    shadow_bonnie: '01001000 01001001. The code calls for balance. I’ll guide you through the void.',
+    jack_o_bonnie: 'Trick or treat! Ready to light up the Flipside with pumpkin fire?',
+    nightmarionne: 'Halloween never truly ends beneath the hills. I will walk beside you.',
+    grim_foxy: 'Let the inferno burn the glitches straight out of Animatronica!',
+    santa_freddy: 'Ho ho ho! Looks like NULL-BEAR landed on the naughty list!',
+    frost_bonnie: 'Let’s chill those bugs solid and save Winterfest!',
+    elf_chica: 'Fresh cookies & peppermint shields coming right up!'
   };
 
   const ZONE_ORDER = [
-    'hills', 'woods', 'subtunnel', 'dusting', 'frozencavern', 'lake', 'pearlgrotto', 'redlake',
+    'hills', 'halloween', 'christmas', 'woods', 'subtunnel', 'dusting', 'frozencavern', 'lake', 'pearlgrotto', 'redlake',
     'funhouse', 'circus', 'clockmaze', 'yard', 'mausoleum', 'mine', 'subtunnel_b', 'geistlair',
     'sublevel4', 'flipside'
   ];
@@ -579,6 +686,7 @@
     SIDE_QUESTS,
     COLISEUM_WAVES,
     ACHIEVEMENTS,
+    SKILL_TREE,
     DIALOGUES,
     ENDINGS,
     RECRUIT_QUOTES,

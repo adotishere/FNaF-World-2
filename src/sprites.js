@@ -15,7 +15,9 @@
     'boss_nullbear', 'boss_redbear', 'boss_buba',
     'gear_rat', 'mechrab', 'quarry_crab', 'chopper_bot', 'snow_cone',
     'lily_frog', 'ballboy', 'gold_endo', 'mine_endo', 'tomb_ghost',
-    'red_shade', 'sub_bug', 'pixel_wisp', 'boss_mad_endo', 'boss_dread', 'boss_pork'
+    'red_shade', 'sub_bug', 'pixel_wisp', 'boss_mad_endo', 'boss_dread', 'boss_pork',
+    'jack_o_bonnie', 'nightmarionne', 'grim_foxy', 'boss_jackoking',
+    'santa_freddy', 'frost_bonnie', 'elf_chica', 'boss_krampus'
   ];
 
   const ALIAS = {
@@ -27,7 +29,7 @@
     boss_geist: 'boss_malware'
   };
 
-  const BG_IDS = ['hills', 'woods', 'dusting', 'lake', 'redlake', 'funhouse', 'circus', 'yard', 'mine', 'subtunnel', 'flipside', 'geist'];
+  const BG_IDS = ['hills', 'woods', 'dusting', 'lake', 'redlake', 'funhouse', 'circus', 'yard', 'mine', 'subtunnel', 'flipside', 'geist', 'halloween', 'christmas'];
   const BG_CACHE = {};
   const BG_READY = {};
 
@@ -38,7 +40,7 @@
     BG_CACHE[id] = img;
   });
 
-  const PROP_IDS = ['chest', 'chest_open', 'terminal', 'terminal_done', 'arcade', 'fountain', 'glitch_tree', 'clocktower', 'portal_core', 'portal_secret'];
+  const PROP_IDS = ['chest', 'chest_open', 'terminal', 'terminal_done', 'arcade', 'fountain', 'glitch_tree', 'clocktower', 'portal_core', 'portal_secret', 'pumpkin', 'xmas_tree'];
   const PROP_CACHE = {};
   const PROP_READY = {};
 

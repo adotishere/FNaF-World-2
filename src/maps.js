@@ -35,8 +35,8 @@
       const g = makeGrid('.');
       border(g, 'T');
       rect(g, 1, 6, 23, 3, 'P');
-      rect(g, 4, 2, 3, 10, 'P');
-      rect(g, 17, 3, 3, 9, 'P');
+      rect(g, 4, 0, 3, 12, 'P');
+      rect(g, 17, 0, 3, 12, 'P');
       rect(g, 9, 10, 4, 3, 'W');
       rect(g, 10, 2, 3, 2, 'T');
       rect(g, 15, 10, 1, 2, 'T');
@@ -45,7 +45,11 @@
         id: 'hills', name: 'Fazbear Hills', act: 'Act I', music: 'hills',
         biome: 'hills', grid: g,
         bg: '#48b04a', path: '#ebd08c', wall: '#1f7a30', water: '#36b5f5', accent: '#8cff75',
-        exits: [{ x: 23, y: 6, w: 1, h: 3, to: 'woods', tx: 2, ty: 7, label: "Choppy's Woods →" }],
+        exits: [
+          { x: 4, y: 0, w: 3, h: 1, to: 'halloween', tx: 12, ty: 12, label: '↑ Pumpkin Patch' },
+          { x: 17, y: 0, w: 3, h: 1, to: 'christmas', tx: 12, ty: 12, label: "↑ Santa's Toyland" },
+          { x: 23, y: 6, w: 1, h: 3, to: 'woods', tx: 2, ty: 7, label: "Choppy's Woods →" }
+        ],
         warpPos: { x: 4, y: 7 },
         fountains: [{ x: 5, y: 11 }],
         npcs: [
@@ -663,6 +667,78 @@
         ],
         bosses: [
           { id: 'boss_geist', enemyId: 'boss_geist', group: ['boss_geist'], name: 'Geist-Matriarch', x: 12, y: 11, sprite: 'boss_geist', clock: 'void' }
+        ]
+      };
+    }
+
+    // 19. PUMPKIN PATCH (Halloween Update — Frightfest!)
+    {
+      const g = makeGrid('.');
+      border(g, 'R');
+      rect(g, 11, 1, 3, 14, 'P');
+      rect(g, 3, 6, 18, 3, 'P');
+      rect(g, 4, 2, 2, 2, 'R');
+      rect(g, 18, 2, 2, 2, 'R');
+      maps.halloween = {
+        id: 'halloween', name: 'Pumpkin Patch', act: 'Halloween', music: 'woods',
+        biome: 'halloween', grid: g,
+        bg: '#381642', path: '#c96b20', wall: '#1c0824', water: '#ff7b1c', accent: '#ffb84d',
+        exits: [
+          { x: 11, y: 14, w: 3, h: 1, to: 'hills', tx: 5, ty: 2, label: '↓ Fazbear Hills' }
+        ],
+        warpPos: { x: 12, y: 7 },
+        fountains: [{ x: 4, y: 12 }],
+        npcs: [
+          { id: 'recruit_job', name: 'Jack-O-Bonnie', sprite: 'jack_o_bonnie', x: 3, y: 3, kind: 'recruit', charId: 'jack_o_bonnie' },
+          { id: 'recruit_nmr', name: 'Nightmarionne', sprite: 'nightmarionne', x: 20, y: 3, kind: 'recruit', charId: 'nightmarionne' },
+          { id: 'recruit_gfx', name: 'Grim Foxy', sprite: 'grim_foxy', x: 20, y: 12, kind: 'recruit', charId: 'grim_foxy' }
+        ],
+        chests: [
+          { id: 'c_hal_1', x: 2, y: 12, reward: { tokens: 180, byte: 'candy_bot', items: { candy_bucket: 2 } }, label: 'Candy-Bot + 2 Candy Bucket + 180T' }
+        ],
+        logs: [],
+        enemies: [
+          { id: 'e_hal1', x: 7, y: 7, group: ['tomb_ghost', 'ballboy'], patrol: { ax: 4, bx: 10, speed: 1.9 } },
+          { id: 'e_hal2', x: 17, y: 7, group: ['red_shade', 'tomb_ghost'], patrol: { ax: 14, bx: 19, speed: 1.9 } }
+        ],
+        bosses: [
+          { id: 'boss_jackoking', enemyId: 'boss_jackoking', group: ['boss_jackoking'], name: 'Jack-O-King', x: 12, y: 2, sprite: 'boss_jackoking', seasonal: 'halloween' }
+        ]
+      };
+    }
+
+    // 20. SANTA'S TOYLAND (Christmas Update — Winterfest!)
+    {
+      const g = makeGrid('.');
+      border(g, 'R');
+      rect(g, 11, 1, 3, 14, 'P');
+      rect(g, 3, 6, 18, 3, 'P');
+      rect(g, 4, 10, 2, 2, 'W');
+      rect(g, 18, 10, 2, 2, 'W');
+      maps.christmas = {
+        id: 'christmas', name: "Santa's Toyland", act: 'Christmas', music: 'circus',
+        biome: 'christmas', grid: g,
+        bg: '#8cbde6', path: '#f4f9ff', wall: '#20527a', water: '#5be0ff', accent: '#ff526c',
+        exits: [
+          { x: 11, y: 14, w: 3, h: 1, to: 'hills', tx: 18, ty: 2, label: '↓ Fazbear Hills' }
+        ],
+        warpPos: { x: 12, y: 7 },
+        fountains: [{ x: 4, y: 3 }],
+        npcs: [
+          { id: 'recruit_sf', name: 'Santa Freddy', sprite: 'santa_freddy', x: 3, y: 3, kind: 'recruit', charId: 'santa_freddy' },
+          { id: 'recruit_fb', name: 'Frost Bonnie', sprite: 'frost_bonnie', x: 20, y: 3, kind: 'recruit', charId: 'frost_bonnie' },
+          { id: 'recruit_ec', name: 'Elf Chica', sprite: 'elf_chica', x: 20, y: 12, kind: 'recruit', charId: 'elf_chica' }
+        ],
+        chests: [
+          { id: 'c_xmas_1', x: 2, y: 12, reward: { tokens: 180, items: { hot_cocoa: 2, mega_cake: 1 } }, label: '2 Hot Cocoa + Mega-Cake + 180T' }
+        ],
+        logs: [],
+        enemies: [
+          { id: 'e_xm1', x: 7, y: 7, group: ['snow_cone', 'snow_cone'], patrol: { ax: 4, bx: 10, speed: 1.9 } },
+          { id: 'e_xm2', x: 17, y: 7, group: ['snow_cone', 'gold_endo'], patrol: { ax: 14, bx: 19, speed: 1.9 } }
+        ],
+        bosses: [
+          { id: 'boss_krampus', enemyId: 'boss_krampus', group: ['boss_krampus'], name: 'Frost-Krampus', x: 12, y: 2, sprite: 'boss_krampus', seasonal: 'christmas' }
         ]
       };
     }

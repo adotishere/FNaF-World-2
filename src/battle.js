@@ -38,7 +38,8 @@
       const stats = window.FW2.getCharStats(id, state);
       const startHp = st.hp > 0 ? st.hp : Math.max(1, Math.round(stats.maxHp * 0.25));
       const initStatuses = {};
-      if (state.equippedChips.includes('auto_shield')) initStatuses.shield = 2;
+      const skills = state.skills || [];
+      if (state.equippedChips.includes('auto_shield') || skills.includes('def4')) initStatuses.shield = 2;
       if (state.equippedChips.includes('auto_mimic')) initStatuses.mimic = 2;
       if (state.equippedChips.includes('cursed_power')) initStatuses.atkUp = 3;
       const hasQuick = state.equippedChips.includes('quick_start');
@@ -139,7 +140,7 @@
         };
       });
 
-      const byteMult = state.equippedChips.includes('freddle_boost') ? 0.7 : 1;
+      const byteMult = (state.equippedChips.includes('freddle_boost') ? 0.7 : 1) * ((state.skills || []).includes('flp3') ? 0.78 : 1);
       const byteLevels = state.byteLevels || {};
       this.bytes = state.equippedBytes
         .filter(id => BYTES[id])
@@ -207,8 +208,9 @@
         unit.hp = Math.min(unit.maxHp, unit.hp + h);
         this.spawnFloat(unit.homeX, unit.homeY - 26, `+${h}`, '#5cf29b', 15);
       }
-      if (isAlly && state.equippedChips.includes('medkit_os')) {
-        const h = Math.max(4, Math.round(unit.maxHp * 0.08));
+      if (isAlly && (state.equippedChips.includes('medkit_os') || (state.skills || []).includes('def3'))) {
+        const pct = (state.equippedChips.includes('medkit_os') ? 0.08 : 0) + ((state.skills || []).includes('def3') ? 0.05 : 0);
+        const h = Math.max(4, Math.round(unit.maxHp * pct));
         unit.hp = Math.min(unit.maxHp, unit.hp + h);
       }
       if (unit.statuses.poison) {
@@ -228,12 +230,14 @@
     calcDamage(attacker, defender, power, opts = {}, state) {
       let atk = attacker.atk * (attacker.statuses.atkUp ? 1.32 : 1) * (attacker.statuses.atkDown ? 0.74 : 1);
       let def = opts.ignoreDef ? 0 : defender.def * (defender.statuses.defUp ? 1.32 : 1) * (defender.statuses.defDown ? 0.68 : 1);
-      const critBonus = (opts.critBonus || 0) + (opts.allyAttacking && state.equippedChips.includes('pizza_fury') ? 0.12 : 0);
+      const skills = state.skills || [];
+      const critBonus = (opts.critBonus || 0) + (opts.allyAttacking && state.equippedChips.includes('pizza_fury') ? 0.12 : 0) + (opts.allyAttacking && skills.includes('atk2') ? 0.08 : 0) + (opts.allyAttacking && skills.includes('flp4') ? 0.12 : 0);
       const isCrit = Math.random() < (0.09 + critBonus);
       let raw = (atk * 1.65 * power) - def * 0.48;
       raw = Math.max(atk * 0.35 * power, raw);
       raw *= 0.92 + Math.random() * 0.16;
       if (opts.allyAttacking && state.equippedChips.includes('hyper_core')) raw *= 1.22;
+      if (opts.allyAttacking && skills.includes('atk3')) raw *= 1.15;
       if (!opts.allyAttacking && state.equippedChips.includes('endo_armor')) raw *= 0.78;
       if (defender.guarding) raw *= 0.48;
       if (defender.statuses.shield) { raw *= 0.58; }
@@ -616,6 +620,10 @@
         if (state.equippedChips.includes('lucky_coin')) {
           xp = Math.round(xp * 1.45);
           tokens = Math.round(tokens * 1.45);
+        }
+        if ((state.skills || []).includes('flp2')) {
+          xp = Math.round(xp * 1.25);
+          tokens = Math.round(tokens * 1.25);
         }
         if (state.difficulty === 'hard') {
           xp = Math.round(xp * 1.5);

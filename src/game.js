@@ -13,11 +13,17 @@
     const base = window.FW2.Data.CHARACTERS[id];
     const lvl = (state.roster[id] && state.roster[id].level) || 1;
     const growth = 1 + (lvl - 1) * 0.16;
+    const sk = state.skills || [];
+    const allM = sk.includes('flp4') ? 1.12 : 1;
+    const hpM = (1 + (sk.includes('def1') ? 0.12 : 0) + (sk.includes('def4') ? 0.2 : 0)) * allM;
+    const atkM = (1 + (sk.includes('atk1') ? 0.1 : 0) + (sk.includes('atk4') ? 0.2 : 0)) * allM;
+    const defM = (1 + (sk.includes('def2') ? 0.12 : 0)) * allM;
+    const spdM = (1 + (sk.includes('flp1') ? 0.12 : 0)) * allM;
     return {
-      maxHp: Math.round(base.hp * growth),
-      atk: Math.round(base.atk * growth),
-      def: Math.round(base.def * growth),
-      spd: Math.round(base.spd * (1 + (lvl - 1) * 0.05))
+      maxHp: Math.round(base.hp * growth * hpM),
+      atk: Math.round(base.atk * growth * atkM),
+      def: Math.round(base.def * growth * defM),
+      spd: Math.round(base.spd * (1 + (lvl - 1) * 0.05) * spdM)
     };
   }
 
@@ -74,7 +80,10 @@
       claimedQuests: [],
       difficulty: 'normal',
       randomEncounters: true,
-      arcadeBest: 0
+      arcadeBest: 0,
+      skills: [],
+      skillPoints: 2,
+      eventTheme: 'both'
     };
   }
 
@@ -94,6 +103,9 @@
     s.difficulty = s.difficulty || 'normal';
     if (s.randomEncounters === undefined) s.randomEncounters = true;
     s.arcadeBest = s.arcadeBest || 0;
+    s.skills = s.skills || [];
+    if (s.skillPoints === undefined) s.skillPoints = 2;
+    s.eventTheme = s.eventTheme || 'both';
     return s;
   }
 
@@ -373,8 +385,9 @@
       if (rw.items) {
         for (const [iid, qty] of Object.entries(rw.items)) s.inventory[iid] = (s.inventory[iid] || 0) + qty;
       }
+      s.skillPoints = (s.skillPoints || 0) + 1;
       window.FW2.Audio.sfx('clock');
-      window.FW2.UI.toast(`Quest Complete: ${q.rewardLabel}!`, 'gold');
+      window.FW2.UI.toast(`Quest Complete: ${q.rewardLabel} + 1 SP!`, 'gold');
       this.autoSave();
     },
 
@@ -721,6 +734,10 @@
         this.warpTo('hills', 4, 7);
         window.FW2.UI.toast('Returned to Fazbear Hills — party restored!', 'red');
       } else if (result === 'win') {
+        if (!bossMeta && (this.state.battlesWon || 0) > 0 && (this.state.battlesWon % 3) === 0) {
+          this.state.skillPoints = (this.state.skillPoints || 0) + 1;
+          window.FW2.UI.toast('+1 Skill Point! (Party → Skill Tree)', 'pink');
+        }
         if (mobId && this.patrols[mobId]) {
           this.patrols[mobId].hidden = true;
           this.patrols[mobId].respawn = 14;
@@ -740,11 +757,24 @@
           }
         }
         if (bossMeta && !bossMeta.challengerId) {
-          if (!this.state.defeatedBosses.includes(bossMeta.id)) this.state.defeatedBosses.push(bossMeta.id);
+          if (!this.state.defeatedBosses.includes(bossMeta.id)) {
+            this.state.defeatedBosses.push(bossMeta.id);
+            this.state.skillPoints = (this.state.skillPoints || 0) + 1;
+            window.FW2.UI.toast('Boss Bonus: +1 Skill Point!', 'pink');
+          }
+          if (bossMeta.seasonal === 'halloween') {
+            this.state.inventory.pumpkin_crown = 1;
+            this.unlockAchievement('halloween_clear');
+          }
+          if (bossMeta.seasonal === 'christmas') {
+            this.state.inventory.star_ornament = 1;
+            this.unlockAchievement('christmas_clear');
+          }
           if (bossMeta.clock && !this.state.clocks.includes(bossMeta.clock)) {
             this.state.clocks.push(bossMeta.clock);
+            this.state.skillPoints = (this.state.skillPoints || 0) + 1;
             window.FW2.Audio.sfx('clock');
-            window.FW2.UI.toast(`Recovered ${window.FW2.Data.CLOCK_INFO[bossMeta.clock].name}! (${this.state.clocks.length}/8)`, 'gold');
+            window.FW2.UI.toast(`Recovered ${window.FW2.Data.CLOCK_INFO[bossMeta.clock].name}! (${this.state.clocks.length}/8) +1 SP!`, 'gold');
           }
           this.autoSave();
           if (bossMeta.secretBoss) {
@@ -965,6 +995,29 @@
         ctx.fillText('HEAL', x, y + 26);
       }
 
+      // Seasonal Halloween & Christmas decorations right in Fazbear Hills & event maps!
+      const theme = (this.state && this.state.eventTheme) || 'both';
+      if (mapDef.id === 'hills') {
+        if (theme === 'both' || theme === 'halloween') {
+          window.FW2.Sprites.drawProp(ctx, 'pumpkin', 3.4 * TILE, 5.2 * TILE, 36, 36);
+          window.FW2.Sprites.drawProp(ctx, 'pumpkin', 7.3 * TILE, 9.5 * TILE, 34, 34);
+        }
+        if (theme === 'both' || theme === 'christmas') {
+          window.FW2.Sprites.drawProp(ctx, 'xmas_tree', 15.6 * TILE, 5.1 * TILE, 46, 54);
+          window.FW2.Sprites.drawProp(ctx, 'xmas_tree', 21.4 * TILE, 5.1 * TILE, 44, 52);
+        }
+      } else if (mapDef.id === 'halloween') {
+        window.FW2.Sprites.drawProp(ctx, 'pumpkin', 6.5 * TILE, 4.5 * TILE, 40, 40);
+        window.FW2.Sprites.drawProp(ctx, 'pumpkin', 17.5 * TILE, 4.5 * TILE, 40, 40);
+        window.FW2.Sprites.drawProp(ctx, 'pumpkin', 6.5 * TILE, 11.5 * TILE, 38, 38);
+        window.FW2.Sprites.drawProp(ctx, 'pumpkin', 17.5 * TILE, 11.5 * TILE, 38, 38);
+      } else if (mapDef.id === 'christmas') {
+        window.FW2.Sprites.drawProp(ctx, 'xmas_tree', 6.5 * TILE, 4.2 * TILE, 48, 56);
+        window.FW2.Sprites.drawProp(ctx, 'xmas_tree', 17.5 * TILE, 4.2 * TILE, 48, 56);
+        window.FW2.Sprites.drawProp(ctx, 'xmas_tree', 6.5 * TILE, 11.5 * TILE, 44, 52);
+        window.FW2.Sprites.drawProp(ctx, 'xmas_tree', 17.5 * TILE, 11.5 * TILE, 44, 52);
+      }
+
       // Grand Fazbear Hills Clocktower showing all 8 recovered Core Clocks!
       if (mapDef.id === 'hills') {
         const tx = 11.5 * TILE, ty = 3.6 * TILE;
@@ -1134,16 +1187,28 @@
         ctx.fillRect(0, 0, COLS * TILE, ROWS * TILE);
       }
 
-      // Authentic FNaF World ambient biome atmosphere
+      // Authentic FNaF World + Seasonal ambient atmosphere (Halloween embers & Xmas snow!)
       ctx.save();
-      if (mapDef.biome === 'dusting') {
-        ctx.fillStyle = 'rgba(255,255,255,0.75)';
-        for (let i = 0; i < 18; i++) {
+      const ev = (this.state && this.state.eventTheme) || 'both';
+      if (mapDef.biome === 'dusting' || mapDef.biome === 'christmas' || ev === 'christmas' || ev === 'both') {
+        ctx.fillStyle = 'rgba(255,255,255,0.78)';
+        const cnt = (mapDef.biome === 'christmas' || mapDef.biome === 'dusting') ? 22 : 10;
+        for (let i = 0; i < cnt; i++) {
           const sx = (i * 61 + this.time * (18 + (i % 4) * 5)) % (COLS * TILE);
           const sy = (i * 39 + this.time * (32 + (i % 3) * 10)) % (ROWS * TILE);
           ctx.beginPath(); ctx.arc(sx, sy, 2 + (i % 2), 0, Math.PI * 2); ctx.fill();
         }
-      } else if (mapDef.biome === 'subtunnel') {
+      }
+      if (mapDef.biome === 'halloween' || ev === 'halloween' || ev === 'both') {
+        ctx.fillStyle = 'rgba(255,148,42,0.58)';
+        const cnt = mapDef.biome === 'halloween' ? 18 : 8;
+        for (let i = 0; i < cnt; i++) {
+          const ex = (i * 83 + Math.sin(this.time * 1.6 + i) * 22) % (COLS * TILE);
+          const ey = (ROWS * TILE) - ((i * 57 + this.time * 22) % (ROWS * TILE));
+          ctx.beginPath(); ctx.arc(ex, ey, 2.3, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      if (mapDef.biome === 'subtunnel') {
         ctx.fillStyle = 'rgba(51,255,136,0.06)';
         for (let y = 0; y < ROWS * TILE; y += 6) {
           ctx.fillRect(0, y, COLS * TILE, 2);

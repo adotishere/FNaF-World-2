@@ -133,6 +133,18 @@
         this.toast(`Random Encounters: ${s.randomEncounters === false ? 'Off' : 'On'}`, 'green');
         window.FW2.Game.autoSave();
       });
+      document.getElementById('pause-event-btn').addEventListener('click', () => {
+        const s = window.FW2.Game.state;
+        if (!s) return;
+        const order = ['both', 'halloween', 'christmas', 'off'];
+        const next = order[(order.indexOf(s.eventTheme || 'both') + 1) % order.length];
+        s.eventTheme = next;
+        const labels = { both: 'Event: Both', halloween: 'Event: Halloween', christmas: 'Event: Xmas', off: 'Event: Off' };
+        document.getElementById('pause-event-btn').textContent = labels[next];
+        window.FW2.Audio.sfx('select');
+        this.toast(`Seasonal Theme: ${next.toUpperCase()}`, 'gold');
+        window.FW2.Game.autoSave();
+      });
       document.getElementById('pause-arcade-btn').addEventListener('click', () => {
         document.getElementById('pause-dialog').close();
         this.openArcadeDialog();
@@ -532,6 +544,50 @@
           grid.appendChild(card);
         });
         wrap.appendChild(grid);
+      } else if (this.currentPartyTab === 'skills') {
+        const tree = window.FW2.Data.SKILL_TREE || [];
+        state.skills = state.skills || [];
+        state.skillPoints = state.skillPoints || 0;
+        wrap.appendChild(el('p', 'dialog-subtitle', `Skill Points: ${state.skillPoints} SP · Unlocked: ${state.skills.length}/${tree.length}. Earn SP from bosses, Core Clocks, and every 3 normal wins!`));
+        ['Striker', 'Guardian', 'Flipside'].forEach(branch => {
+          const h = el('h3', '', `${branch === 'Striker' ? '⚔' : branch === 'Guardian' ? '🛡' : '⚡'} ${branch} Branch`);
+          h.style.margin = '8px 0 4px';
+          wrap.appendChild(h);
+          const grid = el('div', 'card-grid');
+          tree.filter(n => n.branch === branch).forEach(node => {
+            const owned = state.skills.includes(node.id);
+            const reqOk = !node.req || state.skills.includes(node.req);
+            const canBuy = !owned && reqOk && state.skillPoints >= node.cost;
+            const card = el('div', 'info-card' + (owned ? ' equipped' : !reqOk ? ' locked' : canBuy ? ' active-slot' : ''));
+            card.style.borderLeft = `4px solid ${node.color}`;
+            const head = el('div', 'info-card-head');
+            head.append(el('span', '', `T${node.tier} · ${node.name}`), el('span', 'badge' + (owned ? ' green' : ' gold'), owned ? 'UNLOCKED' : `${node.cost} SP`));
+            card.append(head, el('div', 'info-meta', node.desc));
+            if (!owned) {
+              const btn = el('button', 'btn btn-small ' + (canBuy ? 'btn-primary' : 'btn-ghost'), !reqOk ? 'Need Previous' : canBuy ? `Unlock (${node.cost} SP)` : 'Need SP');
+              btn.type = 'button';
+              btn.disabled = !canBuy;
+              btn.addEventListener('click', () => {
+                if (!canBuy) return;
+                state.skillPoints -= node.cost;
+                state.skills.push(node.id);
+                window.FW2.Game.unlockAchievement('skill_first');
+                if (state.skills.length >= 8) window.FW2.Game.unlockAchievement('skill_max');
+                for (const id of state.unlockedChars) {
+                  state.roster[id].hp = Math.min(window.FW2.getCharStats(id, state).maxHp, state.roster[id].hp + 20);
+                }
+                window.FW2.Audio.sfx('levelup');
+                this.toast(`Unlocked Skill: ${node.name}!`, 'gold');
+                this.renderPartyTab();
+                this.updateHUD(state, window.FW2.Game.maps[state.currentMap]);
+                window.FW2.Game.autoSave();
+              });
+              card.appendChild(btn);
+            }
+            grid.appendChild(card);
+          });
+          wrap.appendChild(grid);
+        });
       } else if (this.currentPartyTab === 'chips') {
         wrap.appendChild(el('p', 'dialog-subtitle', `Equipped Chips (${state.equippedChips.length}/4). Passive combat upgrades for the whole squad.`));
         const grid = el('div', 'card-grid');
@@ -866,6 +922,9 @@
       if (ab && s) ab.textContent = s.battleMode === 'wait' ? 'ATB: Wait' : 'ATB: Active';
       const eb = document.getElementById('pause-enc-btn');
       if (eb && s) eb.textContent = s.randomEncounters === false ? 'Encounters: Off' : 'Encounters: On';
+      const evb = document.getElementById('pause-event-btn');
+      const labels = { both: 'Event: Both', halloween: 'Event: Halloween', christmas: 'Event: Xmas', off: 'Event: Off' };
+      if (evb && s) evb.textContent = labels[s.eventTheme || 'both'] || 'Event: Both';
       const dlg = document.getElementById('pause-dialog');
       if (!dlg.open) dlg.showModal();
     },

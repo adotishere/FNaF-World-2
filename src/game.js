@@ -800,8 +800,24 @@
           });
           return;
         }
+        const isNuz = this.state.difficulty === 'nuzlocke' || this.state.difficulty === 'hc_nuz';
+        const deadList = isNuz ? (this.state.deadChars || []) : [];
+        const anyAlive = this.state.unlockedChars.some(id => !deadList.includes(id));
+        if (isNuz && !anyAlive) {
+          window.FW2.UI.showWasted('NUZLOCKE WIPE — All Animatronics Fell!', () => {
+            this.state = null;
+            this.mode = 'title';
+            window.FW2.UI.setScreen('title');
+            window.FW2.Audio.playMusic('title');
+            window.FW2.UI.toast('NUZLOCKE GAME OVER — All heroes lost!', 'red');
+          });
+          return;
+        }
         window.FW2.UI.showWasted('Respawning in Fazbear Hills...', () => {
+          this.enemyCooldown = 2.0;
           this.healWholeParty();
+          this.mode = 'overworld';
+          window.FW2.UI.setScreen('overworld');
           this.warpTo('hills', 4, 7);
           window.FW2.UI.toast('Returned to Fazbear Hills — party restored!', 'red');
         });

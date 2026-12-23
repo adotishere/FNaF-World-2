@@ -1,4 +1,3 @@
-# Keep raw source compilation & local audio out of the public git repo
+# Keep raw source compilation out of the public git repo
 ads/
-sounds/
 *.tmp

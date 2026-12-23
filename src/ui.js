@@ -59,6 +59,9 @@
         b.itemsOpen = !b.itemsOpen;
         this.refreshBattle(b, window.FW2.Game.state);
       });
+      document.getElementById('battle-swap-btn').addEventListener('click', () => {
+        window.FW2.Battle.swapTeam(window.FW2.Game.state);
+      });
       document.getElementById('battle-guard-btn').addEventListener('click', () => {
         window.FW2.Battle.playerGuard(window.FW2.Game.state);
       });
@@ -120,6 +123,22 @@
         this.toast(`Battle mode: ${s.battleMode === 'wait' ? 'Wait (pauses on turn)' : 'Active (real-time)'}`, 'green');
         window.FW2.Game.autoSave();
       });
+      document.getElementById('pause-enc-btn').addEventListener('click', () => {
+        const s = window.FW2.Game.state;
+        if (!s) return;
+        s.randomEncounters = s.randomEncounters === false ? true : false;
+        const btn = document.getElementById('pause-enc-btn');
+        btn.textContent = s.randomEncounters === false ? 'Encounters: Off' : 'Encounters: On';
+        window.FW2.Audio.sfx('select');
+        this.toast(`Random Encounters: ${s.randomEncounters === false ? 'Off' : 'On'}`, 'green');
+        window.FW2.Game.autoSave();
+      });
+      document.getElementById('pause-arcade-btn').addEventListener('click', () => {
+        document.getElementById('pause-dialog').close();
+        this.openArcadeDialog();
+      });
+      document.getElementById('arcade-start-btn').addEventListener('click', () => this.startArcadeRun());
+      document.getElementById('arcade-dialog').addEventListener('close', () => this.stopArcadeLoop());
       document.getElementById('pause-title-btn').addEventListener('click', () => {
         document.getElementById('pause-dialog').close();
         window.FW2.Game.returnToTitle();
@@ -410,9 +429,11 @@
       }
 
       const itemBtn = document.getElementById('battle-item-btn');
+      const swapBtn = document.getElementById('battle-swap-btn');
       const guardBtn = document.getElementById('battle-guard-btn');
       const runBtn = document.getElementById('battle-run-btn');
       itemBtn.disabled = !canAct;
+      if (swapBtn) swapBtn.disabled = !!battle.endingPhase || battle.getBackupTeam(state).length === 0;
       guardBtn.disabled = !canAct;
       runBtn.disabled = !canAct || !battle.canRun;
 
@@ -843,8 +864,132 @@
       const s = window.FW2.Game.state;
       const ab = document.getElementById('pause-atb-btn');
       if (ab && s) ab.textContent = s.battleMode === 'wait' ? 'ATB: Wait' : 'ATB: Active';
+      const eb = document.getElementById('pause-enc-btn');
+      if (eb && s) eb.textContent = s.randomEncounters === false ? 'Encounters: Off' : 'Encounters: On';
       const dlg = document.getElementById('pause-dialog');
       if (!dlg.open) dlg.showModal();
+    },
+
+    // --- CUPCAKE DASH ARCADE MINI-GAME ---
+    arcadeRAF: null,
+    arcadeState: null,
+
+    openArcadeDialog() {
+      const s = window.FW2.Game.state;
+      this.arcadeState = { running: false, score: 0, best: (s && s.arcadeBest) || 0, px: 260, objs: [], spawnT: 0, time: 0, keys: {} };
+      document.getElementById('arcade-status').textContent = `Score: 0 · Best: ${this.arcadeState.best}`;
+      document.getElementById('arcade-start-btn').textContent = 'Play';
+      const canvas = document.getElementById('arcade-canvas');
+      canvas.onpointermove = (e) => {
+        if (!this.arcadeState || !this.arcadeState.running) return;
+        const r = canvas.getBoundingClientRect();
+        this.arcadeState.px = Math.max(24, Math.min(496, (e.clientX - r.left) * (canvas.width / r.width)));
+      };
+      const dlg = document.getElementById('arcade-dialog');
+      if (!dlg.open) dlg.showModal();
+      this.startArcadeLoop();
+    },
+
+    startArcadeRun() {
+      const s = window.FW2.Game.state;
+      this.arcadeState = { running: true, score: 0, best: (s && s.arcadeBest) || 0, px: 260, objs: [], spawnT: 0.4, time: 0, keys: this.arcadeState ? this.arcadeState.keys : {} };
+      document.getElementById('arcade-start-btn').textContent = 'Restart';
+      window.FW2.Audio.sfx('confirm');
+    },
+
+    startArcadeLoop() {
+      this.stopArcadeLoop();
+      const canvas = document.getElementById('arcade-canvas');
+      const ctx = canvas.getContext('2d');
+      let last = performance.now();
+      const onKey = (e) => {
+        if (!this.arcadeState) return;
+        const k = e.key.toLowerCase();
+        if (k === 'arrowleft' || k === 'a') this.arcadeState.keys.left = e.type === 'keydown';
+        if (k === 'arrowright' || k === 'd') this.arcadeState.keys.right = e.type === 'keydown';
+      };
+      window.addEventListener('keydown', onKey);
+      window.addEventListener('keyup', onKey);
+      this._arcadeKeyFn = onKey;
+
+      const frame = (now) => {
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        const st = this.arcadeState;
+        if (!st) return;
+
+        // Background
+        const bg = ctx.createLinearGradient(0, 0, 0, 280);
+        bg.addColorStop(0, '#1e0e3d'); bg.addColorStop(1, '#5c1f7a');
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, 520, 280);
+        ctx.strokeStyle = 'rgba(91,224,255,0.16)';
+        for (let y = 40; y < 280; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(520, y); ctx.stroke(); }
+
+        if (st.running) {
+          st.time += dt;
+          if (st.keys.left) st.px = Math.max(24, st.px - 290 * dt);
+          if (st.keys.right) st.px = Math.min(496, st.px + 290 * dt);
+          st.spawnT -= dt;
+          if (st.spawnT <= 0) {
+            st.spawnT = Math.max(0.26, 0.65 - st.time * 0.012);
+            const isStar = Math.random() < 0.45;
+            st.objs.push({ x: 24 + Math.random() * 472, y: -16, vy: 115 + st.time * 4 + Math.random() * 55, star: isStar });
+          }
+          for (const o of st.objs) {
+            o.y += o.vy * dt;
+            if (Math.hypot(o.x - st.px, o.y - 242) < 24) {
+              if (o.star) {
+                o.dead = true;
+                st.score++;
+                window.FW2.Audio.sfx('star');
+                if (window.FW2.Game.state) {
+                  window.FW2.Game.state.tokens += 8;
+                  if (st.score > (window.FW2.Game.state.arcadeBest || 0)) window.FW2.Game.state.arcadeBest = st.score;
+                  st.best = window.FW2.Game.state.arcadeBest;
+                  if (st.score >= 15) window.FW2.Game.unlockAchievement('arcade_star');
+                }
+                document.getElementById('arcade-status').textContent = `Score: ${st.score} · Best: ${st.best} (+8T/star!)`;
+              } else {
+                st.running = false;
+                window.FW2.Audio.sfx('hit');
+                document.getElementById('arcade-status').textContent = `CRASH! Score: ${st.score} · Best: ${st.best}`;
+                window.FW2.Game.autoSave();
+                if (window.FW2.Game.state) window.FW2.UI.updateHUD(window.FW2.Game.state, window.FW2.Game.maps[window.FW2.Game.state.currentMap]);
+              }
+            }
+          }
+          st.objs = st.objs.filter(o => !o.dead && o.y < 300);
+        }
+
+        // Draw falling objects
+        for (const o of st.objs) {
+          if (o.star) {
+            ctx.fillStyle = '#ffd45c';
+            ctx.beginPath(); ctx.arc(o.x, o.y, 10, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(o.x - 3, o.y - 3, 3, 0, Math.PI * 2); ctx.fill();
+          } else {
+            ctx.fillStyle = '#ff3b6b'; ctx.strokeStyle = '#5be0ff'; ctx.lineWidth = 2;
+            ctx.fillRect(o.x - 12, o.y - 12, 24, 24); ctx.strokeRect(o.x - 12, o.y - 12, 24, 24);
+          }
+        }
+        // Draw Cupcake player
+        ctx.fillStyle = '#e6b873'; ctx.fillRect(st.px - 14, 242, 28, 16);
+        ctx.fillStyle = '#ff6fb5'; ctx.beginPath(); ctx.arc(st.px, 240, 17, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(st.px - 6, 236, 3.2, 0, Math.PI * 2); ctx.arc(st.px + 6, 236, 3.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffd45c'; ctx.fillRect(st.px - 2, 214, 4, 10);
+
+        this.arcadeRAF = requestAnimationFrame(frame);
+      };
+      this.arcadeRAF = requestAnimationFrame(frame);
+    },
+
+    stopArcadeLoop() {
+      if (this.arcadeRAF) { cancelAnimationFrame(this.arcadeRAF); this.arcadeRAF = null; }
+      if (this._arcadeKeyFn) {
+        window.removeEventListener('keydown', this._arcadeKeyFn);
+        window.removeEventListener('keyup', this._arcadeKeyFn);
+        this._arcadeKeyFn = null;
+      }
     },
 
     showEnding(endingKey) {

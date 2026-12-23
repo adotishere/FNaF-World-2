@@ -38,6 +38,25 @@
     BG_CACHE[id] = img;
   });
 
+  const PROP_IDS = ['chest', 'chest_open', 'terminal', 'terminal_done', 'arcade', 'fountain', 'glitch_tree', 'clocktower', 'portal_core', 'portal_secret'];
+  const PROP_CACHE = {};
+  const PROP_READY = {};
+
+  PROP_IDS.forEach(id => {
+    const img = new Image();
+    img.onload = () => { PROP_READY[id] = true; };
+    img.src = `assets/tiles/${id}.png`;
+    PROP_CACHE[id] = img;
+  });
+
+  function drawProp(ctx, id, x, y, w, h) {
+    if (PROP_READY[id] && PROP_CACHE[id].complete && PROP_CACHE[id].naturalWidth > 0) {
+      ctx.drawImage(PROP_CACHE[id], x - w / 2, y - h / 2, w, h);
+      return true;
+    }
+    return false;
+  }
+
   function drawBackdrop(ctx, biome, w, h) {
     const key = BG_READY[biome] ? biome : (BG_READY.hills ? 'hills' : null);
     if (key && BG_CACHE[key].complete && BG_CACHE[key].naturalWidth > 0) {
@@ -307,6 +326,7 @@
     drawPortrait,
     drawShadow,
     drawBackdrop,
+    drawProp,
     hasArt,
     getSpriteUrl
   };

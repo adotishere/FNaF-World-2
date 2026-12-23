@@ -86,6 +86,7 @@
             <div id="battle-moves" class="battle-moves"></div>
             <div class="battle-sub-actions">
               <button id="battle-item-btn" type="button" class="btn btn-small btn-secondary">Item</button>
+              <button id="battle-swap-btn" type="button" class="btn btn-small btn-secondary" title="Swap Team 1 / Team 2 (Tab)">Swap</button>
               <button id="battle-guard-btn" type="button" class="btn btn-small btn-ghost">Guard</button>
               <button id="battle-run-btn" type="button" class="btn btn-small btn-ghost">Run</button>
             </div>
@@ -202,6 +203,8 @@
       <button id="pause-heal-hint" type="button" class="btn btn-ghost">Controls & Tips</button>
       <button id="pause-mute-btn" type="button" class="btn btn-ghost">Toggle Audio</button>
       <button id="pause-atb-btn" type="button" class="btn btn-ghost">ATB: Active</button>
+      <button id="pause-enc-btn" type="button" class="btn btn-ghost">Encounters: On</button>
+      <button id="pause-arcade-btn" type="button" class="btn btn-secondary">Cupcake Dash</button>
       <button id="pause-title-btn" type="button" class="btn btn-danger">Return to Title</button>
     </div>
     <div id="pause-tips" class="tips-box" hidden>
@@ -209,6 +212,26 @@
       <p><strong>Interact:</strong> Space / Enter / E (or click NPCs, chests, beacons, and terminals).</p>
       <p><strong>Battle:</strong> Click moves or press 1, 2, 3. In Active ATB mode enemies charge &amp; attack in real time! Toggle Wait mode above if you prefer pausing during move selection. Reserve allies earn 75% XP.</p>
       <p><strong>Endings:</strong> Recover all 8 Clocks to fight NULL-BEAR. Decrypt 3+ Memory Logs for the <em>True Ending</em>, or catch the Red Pearl at Lilygear Lake to open the <em>Secret O.M.C. Ending</em> in Sub-Level 4.</p>
+    </div>
+  </dialog>
+
+  <!-- Cupcake Dash Arcade Mini-Game Dialog -->
+  <dialog id="arcade-dialog" class="game-dialog" aria-labelledby="arcade-dialog-title">
+    <div class="dialog-header">
+      <div>
+        <h1 id="arcade-dialog-title">Cupcake Dash Arcade</h1>
+        <p class="dialog-subtitle">Move Left/Right (Arrows/A-D or Mouse) — catch golden stars, dodge falling glitch blocks!</p>
+      </div>
+      <form method="dialog">
+        <button type="submit" value="close" class="btn btn-small btn-ghost" autofocus>Exit</button>
+      </form>
+    </div>
+    <div class="fishing-body">
+      <canvas id="arcade-canvas" width="520" height="280" aria-label="Cupcake Dash mini-game"></canvas>
+      <div class="fishing-controls">
+        <button id="arcade-start-btn" type="button" class="btn btn-primary">Play</button>
+        <span id="arcade-status" class="fishing-status">Score: 0 · Best: 0</span>
+      </div>
     </div>
   </dialog>
 

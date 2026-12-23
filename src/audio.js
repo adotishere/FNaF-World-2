@@ -216,6 +216,22 @@
             this.tone(n * 0.5, 0.26, 'sine', 0.14, null, i * 0.1);
           });
           break;
+        case 'swap':
+          this.tone(523, 0.06, 'triangle', 0.16, null, 0, 784);
+          this.tone(784, 0.09, 'square', 0.12, null, 0.05, 1046);
+          break;
+        case 'star':
+          this.tone(880, 0.07, 'sine', 0.18, null, 0);
+          this.tone(1319, 0.14, 'triangle', 0.16, null, 0.05);
+          break;
+        case 'wipe':
+          this.noise(0.16, 0.22, 0, 1200);
+          this.tone(520, 0.14, 'sawtooth', 0.14, null, 0, 110);
+          break;
+        case 'siren':
+          this.tone(360, 0.14, 'sawtooth', 0.18, null, 0, 620);
+          this.tone(620, 0.14, 'sawtooth', 0.18, null, 0.12, 360);
+          break;
       }
     },
 

@@ -470,7 +470,12 @@
     { id: 'pearl', name: 'Crimson Catch', desc: 'Reel in the Red Pearl at Lilygear Lake.' },
     { id: 'coliseum', name: 'Coliseum Champion', desc: 'Clear all 4 rounds of the Circus Coliseum.' },
     { id: 'ending_true', name: 'Patch Applied', desc: 'Unlock the True Ending.' },
-    { id: 'ending_secret', name: 'Rest by the Lake', desc: 'Unlock the Secret O.M.C. Ending.' }
+    { id: 'ending_secret', name: 'Rest by the Lake', desc: 'Unlock the Secret O.M.C. Ending.' },
+    { id: 'team_swap', name: 'Tag Team!', desc: 'Swap between Team 1 and Team 2 mid-battle.' },
+    { id: 'arcade_star', name: 'Cupcake Ace', desc: 'Score 15+ in Cupcake Dash arcade mini-game.' },
+    { id: 'random_ambush', name: 'Sudden Static', desc: 'Win a random overworld chance encounter.' },
+    { id: 'challenger_win', name: 'Duelist', desc: 'Defeat a NEW CHALLENGER duel!' },
+    { id: 'hard_clear', name: 'Crown of Steel', desc: 'Defeat NULL-BEAR on Hard Mode.' }
   ];
 
   const DIALOGUES = {

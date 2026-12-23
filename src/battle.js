@@ -18,6 +18,10 @@
     bannerTimer: 0,
     shake: 0,
     hitstop: 0,
+    introWipe: 0,
+    introLabel: '',
+    teamIndex: 0,
+    swappedOnce: false,
     particles: [],
     floats: [],
     projectiles: [],
@@ -27,8 +31,62 @@
     onComplete: null,
     phaseTriggered: {},
 
+    buildAlly(id, idx, state, startAtbPct = null) {
+      const { CHARACTERS } = window.FW2.Data;
+      const base = CHARACTERS[id];
+      const st = state.roster[id];
+      const stats = window.FW2.getCharStats(id, state);
+      const startHp = st.hp > 0 ? st.hp : Math.max(1, Math.round(stats.maxHp * 0.25));
+      const initStatuses = {};
+      if (state.equippedChips.includes('auto_shield')) initStatuses.shield = 2;
+      if (state.equippedChips.includes('auto_mimic')) initStatuses.mimic = 2;
+      if (state.equippedChips.includes('cursed_power')) initStatuses.atkUp = 3;
+      const hasQuick = state.equippedChips.includes('quick_start');
+      return {
+        id, name: base.name, role: base.role, slot: idx,
+        maxHp: stats.maxHp, hp: Math.min(stats.maxHp, startHp),
+        atk: stats.atk, def: stats.def, spd: stats.spd,
+        atb: startAtbPct !== null ? startAtbPct : (hasQuick ? 55 + Math.random() * 15 : 15 + Math.random() * 25),
+        guarding: false,
+        statuses: initStatuses,
+        flash: 0, lunge: 0,
+        moves: base.moves,
+        homeX: 255 - (idx % 2) * 64,
+        homeY: 160 + idx * 80
+      };
+    },
+
+    getBackupTeam(state) {
+      const others = state.unlockedChars.filter(id => !this.allies.some(a => a.id === id));
+      return others.slice(0, 4);
+    },
+
+    swapTeam(state) {
+      if (!this.active || this.endingPhase) return;
+      const backup = this.getBackupTeam(state);
+      if (!backup.length) {
+        this.setBanner('No reserve heroes unlocked to swap in yet!');
+        window.FW2.Audio.sfx('cancel');
+        return;
+      }
+      // Save current squad HP back to state
+      for (const a of this.allies) {
+        if (state.roster[a.id]) state.roster[a.id].hp = Math.max(0, a.hp);
+      }
+      this.teamIndex = 1 - this.teamIndex;
+      this.allies = backup.map((id, idx) => this.buildAlly(id, idx, state, 62 + Math.random() * 18));
+      this.selectedAlly = -1;
+      this.itemsOpen = false;
+      for (const a of this.allies) this.spawnBurst(a.homeX, a.homeY, '#5be0ff', 10);
+      this.setBanner(`TAG TEAM! Switched to ${this.allies.map(a => a.name).join(' / ')}!`);
+      window.FW2.Audio.sfx('swap');
+      if (window.FW2.Game.unlockAchievement) window.FW2.Game.unlockAchievement('team_swap');
+      this.selectNextReadyAlly();
+      window.FW2.UI.refreshBattle(this, state);
+    },
+
     start(state, enemyIds, opts = {}, onComplete = null) {
-      const { CHARACTERS, ENEMIES, BYTES } = window.FW2.Data;
+      const { ENEMIES, BYTES } = window.FW2.Data;
       this.active = true;
       this.time = 0;
       this.particles = [];
@@ -39,44 +97,30 @@
       this.endingTimer = 0;
       this.bossMeta = opts.bossMeta || null;
       this.isBoss = !!opts.isBoss;
-      this.canRun = !this.isBoss;
+      this.canRun = !this.isBoss && !opts.isChallenger;
       this.autoGiftUsed = false;
       this.phaseTriggered = {};
       this.onComplete = onComplete;
+      this.teamIndex = 0;
+      this.introWipe = 1.0;
+      this.introLabel = opts.isChallenger ? 'NEW CHALLENGER!' : (this.isBoss ? 'BOSS BATTLE!' : '');
 
-      const hasQuick = state.equippedChips.includes('quick_start');
-      const hasAutoShield = state.equippedChips.includes('auto_shield');
-      const hasAutoMimic = state.equippedChips.includes('auto_mimic');
-      const hasCursedPow = state.equippedChips.includes('cursed_power');
-
-      this.allies = state.activeParty.map((id, idx) => {
-        const base = CHARACTERS[id];
-        const st = state.roster[id];
-        const stats = window.FW2.getCharStats(id, state);
-        const startHp = st.hp > 0 ? st.hp : Math.max(1, Math.round(stats.maxHp * 0.25));
-        const initStatuses = {};
-        if (hasAutoShield) initStatuses.shield = 2;
-        if (hasAutoMimic) initStatuses.mimic = 2;
-        if (hasCursedPow) initStatuses.atkUp = 3;
-        return {
-          id, name: base.name, role: base.role, slot: idx,
-          maxHp: stats.maxHp, hp: Math.min(stats.maxHp, startHp),
-          atk: stats.atk, def: stats.def, spd: stats.spd,
-          atb: hasQuick ? 55 + Math.random() * 15 : 15 + Math.random() * 25,
-          guarding: false,
-          statuses: initStatuses,
-          flash: 0, lunge: 0,
-          moves: base.moves,
-          homeX: 255 - (idx % 2) * 64,
-          homeY: 160 + idx * 80
-        };
-      });
+      this.allies = state.activeParty.map((id, idx) => this.buildAlly(id, idx, state));
 
       const hard = state.difficulty === 'hard';
       const hpMult = hard ? 1.35 : 1;
       const atkMult = hard ? 1.25 : 1;
       this.enemies = enemyIds.map((eid, idx) => {
-        const e = ENEMIES[eid];
+        const ch = window.FW2.Data.CHARACTERS[eid];
+        const e = ENEMIES[eid] || (opts.isChallenger && ch ? {
+          id: ch.id, name: ch.name, boss: true, challenger: true,
+          hp: Math.round(ch.hp * 2.6 + (state.roster.freddy?.level || 1) * 45),
+          atk: Math.round(ch.atk * 1.1 + (state.roster.freddy?.level || 1) * 2),
+          def: ch.def, spd: ch.spd, xp: 140, tokens: 110,
+          color: ch.accent || '#ffd45c', style: 'rat',
+          moves: [{ name: ch.moves[0].name, power: 1.12 }, { name: ch.moves[1].name, power: 0.85, aoe: true }],
+          phaseLine: `${ch.name}: "You're tough! Let's go all out!"`
+        } : ENEMIES.gear_rat);
         const count = enemyIds.length;
         const gap = count >= 3 ? 96 : 112;
         const spread = count === 1 ? 0 : (idx - (count - 1) / 2) * gap;
@@ -610,6 +654,7 @@
       if (!this.active) return;
       this.time += dt;
       if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 28);
+      if (this.introWipe > 0) this.introWipe = Math.max(0, this.introWipe - dt * 1.45);
       if (this.hitstop > 0) { this.hitstop -= dt; return; }
 
       for (const p of this.particles) {
@@ -703,12 +748,7 @@
         ctx.fillRect(0, 0, width, height);
       }
 
-      // Battle arena glow platform
-      ctx.fillStyle = 'rgba(0,0,0,0.24)';
-      ctx.beginPath(); ctx.ellipse(235, 340, 175, 110, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(715, 305, 185, 120, 0, 0, Math.PI * 2); ctx.fill();
-
-      // Bytes hovering behind party
+      // Bytes hovering behind party (clean painted backdrop — no clunky dark oval pads!)
       for (const b of this.bytes) {
         drawByte(ctx, b, b.x, b.y, this.time);
       }
@@ -799,6 +839,34 @@
         ctx.fillText(f.text, f.x, f.y);
       }
       ctx.globalAlpha = 1;
+
+      // Classic diagonal battle wipe flash + slanted Boss / New Challenger banner!
+      if (this.introWipe > 0) {
+        ctx.save();
+        const wprog = this.introWipe;
+        ctx.fillStyle = `rgba(255,255,255,${wprog * 0.65})`;
+        ctx.fillRect(0, 0, width, height);
+        ctx.fillStyle = `rgba(12,16,38,${Math.min(0.9, wprog * 1.1)})`;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(width * wprog * 1.25, 0);
+        ctx.lineTo(width * Math.max(0, wprog * 1.25 - 0.25), height);
+        ctx.lineTo(0, height);
+        ctx.closePath();
+        ctx.fill();
+        if (this.introLabel) {
+          ctx.translate(width / 2, height * 0.42);
+          ctx.rotate(-0.06);
+          ctx.font = '900 44px "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 8;
+          ctx.strokeStyle = '#080b1c';
+          ctx.strokeText(this.introLabel, 0, 0);
+          ctx.fillStyle = this.introLabel.includes('CHALLENGER') ? '#ffd45c' : '#ff5b6e';
+          ctx.fillText(this.introLabel, 0, 0);
+        }
+        ctx.restore();
+      }
 
       ctx.restore();
     },

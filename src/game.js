@@ -72,7 +72,9 @@
       battlesWon: 0,
       byteLevels: {},
       claimedQuests: [],
-      difficulty: 'normal'
+      difficulty: 'normal',
+      randomEncounters: true,
+      arcadeBest: 0
     };
   }
 
@@ -90,8 +92,19 @@
     s.byteLevels = s.byteLevels || {};
     s.claimedQuests = s.claimedQuests || [];
     s.difficulty = s.difficulty || 'normal';
+    if (s.randomEncounters === undefined) s.randomEncounters = true;
+    s.arcadeBest = s.arcadeBest || 0;
     return s;
   }
+
+  // Secret Glitch Tree shortcuts (classic FNaF World hidden warps!)
+  const GLITCH_TREES = {
+    hills: { x: 15, y: 2, to: 'subtunnel', tx: 12, ty: 7, label: 'GLITCH' },
+    woods: { x: 20, y: 10, to: 'redlake', tx: 19, ty: 7, label: 'GLITCH' },
+    dusting: { x: 20, y: 10, to: 'circus', tx: 4, ty: 7, label: 'GLITCH' }
+  };
+
+  const ARCADE_SPOT = { funhouse: { x: 16, y: 12 } };
 
   const Game = {
     canvas: null,
@@ -133,6 +146,7 @@
           if (key === '1') window.FW2.Battle.playerMove(0, this.state);
           else if (key === '2') window.FW2.Battle.playerMove(1, this.state);
           else if (key === '3') window.FW2.Battle.playerMove(2, this.state);
+          else if (key === 'tab' || key === 'q') { e.preventDefault(); window.FW2.Battle.swapTeam(this.state); }
           else if (key === 'arrowleft' || key === 'a') this.cycleTarget(-1);
           else if (key === 'arrowright' || key === 'd') this.cycleTarget(1);
           return;
@@ -448,6 +462,24 @@
       const py = this.state.player.y;
       const dist = (x, y) => Math.hypot(px - (x + 0.5), py - (y + 0.5));
 
+      // Cupcake Dash Arcade Cabinet (Pinwheel Funhouse)
+      const arc = ARCADE_SPOT[this.state.currentMap];
+      if (arc && dist(arc.x, arc.y) < 1.9) {
+        this.interactCooldown = 0.4;
+        window.FW2.UI.openArcadeDialog();
+        return;
+      }
+
+      // Glitch Tree Secret Shortcuts
+      const gt = GLITCH_TREES[this.state.currentMap];
+      if (gt && dist(gt.x, gt.y) < 1.9) {
+        this.interactCooldown = 0.5;
+        window.FW2.Audio.sfx('warp');
+        window.FW2.UI.toast(`Glitch Tree warp -> ${this.maps[gt.to].name}!`, 'pink');
+        this.warpTo(gt.to, gt.tx, gt.ty);
+        return;
+      }
+
       // Fountains
       for (const f of mapDef.fountains || []) {
         if (dist(f.x, f.y) < 1.9) {
@@ -638,7 +670,44 @@
       });
     },
 
+    startChallengerBattle(charId) {
+      const ch = window.FW2.Data.CHARACTERS[charId];
+      if (!ch) return;
+      this.mode = 'battle';
+      window.FW2.Audio.sfx('siren');
+      window.FW2.Battle.start(this.state, [charId], { isBoss: true, isChallenger: true, bossMeta: { challengerId: charId } }, (res) => {
+        if (res === 'win') {
+          if (!this.state.unlockedChars.includes(charId)) {
+            this.state.unlockedChars.push(charId);
+            const avgLvl = Math.max(1, Math.round(this.state.activeParty.reduce((a, id) => a + this.state.roster[id].level, 0) / this.state.activeParty.length));
+            this.state.roster[charId].level = avgLvl;
+            this.state.roster[charId].hp = getCharStats(charId, this.state).maxHp;
+            if (this.state.activeParty.length < 4) this.state.activeParty.push(charId);
+            this.unlockAchievement('challenger_win');
+            window.FW2.Audio.sfx('levelup');
+            window.FW2.UI.toast(`DEFEATED & UNLOCKED: ${ch.name}!`, 'gold');
+          }
+          this.autoSave();
+        }
+        this.onBattleComplete(res, null, null);
+      });
+    },
+
+    startRandomEncounter() {
+      const mapDef = this.maps[this.state.currentMap];
+      if (!mapDef || !mapDef.enemies || !mapDef.enemies.length) return;
+      const sample = mapDef.enemies[Math.floor(Math.random() * mapDef.enemies.length)];
+      const group = Math.random() < 0.14 ? ['gold_endo', sample.group[0]] : sample.group;
+      window.FW2.Audio.sfx('wipe');
+      this.mode = 'battle';
+      window.FW2.Battle.start(this.state, group, { isBoss: false }, (res) => {
+        if (res === 'win') this.unlockAchievement('random_ambush');
+        this.onBattleComplete(res, null, null);
+      });
+    },
+
     startMobBattle(enemyDef) {
+      window.FW2.Audio.sfx('wipe');
       this.mode = 'battle';
       window.FW2.Battle.start(this.state, enemyDef.group, { isBoss: false }, (res) => {
         this.onBattleComplete(res, null, enemyDef.id);
@@ -655,31 +724,22 @@
         if (mobId && this.patrols[mobId]) {
           this.patrols[mobId].hidden = true;
           this.patrols[mobId].respawn = 14;
-          // Authentic FNaF World "A NEW CHALLENGER!" unlock surprise!
+          // Authentic FNaF World "A NEW CHALLENGER!" real boss duel!
           const locked = Object.keys(window.FW2.Data.CHARACTERS).filter(id => !this.state.unlockedChars.includes(id));
-          const chance = this.state.equippedChips.includes('find_chars') ? 0.34 : 0.18;
+          const chance = this.state.equippedChips.includes('find_chars') ? 0.34 : 0.2;
           if (locked.length > 0 && Math.random() < chance && !window.FW2.UI.isDialogueOpen()) {
             const pickId = locked[Math.floor(Math.random() * locked.length)];
             const ch = window.FW2.Data.CHARACTERS[pickId];
-            this.checkAchievements();
+            this.mode = 'overworld';
+            window.FW2.UI.setScreen('overworld');
             window.FW2.Audio.sfx('challenger');
             window.FW2.UI.startDialogue([
-              { speaker: 'NEW CHALLENGER!', sprite: pickId, tag: 'Surprise Encounter', text: `${ch.name} leaps out to join your team! "Show me what you've got!"` }
-            ], () => {
-              this.state.unlockedChars.push(pickId);
-              const avgLvl = Math.max(1, Math.round(this.state.activeParty.reduce((a, id) => a + this.state.roster[id].level, 0) / this.state.activeParty.length));
-              this.state.roster[pickId].level = avgLvl;
-              this.state.roster[pickId].hp = getCharStats(pickId, this.state).maxHp;
-              if (this.state.activeParty.length < 4) this.state.activeParty.push(pickId);
-              window.FW2.Audio.sfx('levelup');
-              window.FW2.UI.toast(`NEW HERO: ${ch.name} joined your squad!`, 'gold');
-              this.checkAchievements();
-              window.FW2.UI.updateHUD(this.state, mapDef);
-              this.autoSave();
-            });
+              { speaker: 'NEW CHALLENGER!', sprite: pickId, tag: 'Duel!', text: `${ch.name} leaps out to test your squad! "Defeat me and I'll join your team!"` }
+            ], () => this.startChallengerBattle(pickId));
+            return;
           }
         }
-        if (bossMeta) {
+        if (bossMeta && !bossMeta.challengerId) {
           if (!this.state.defeatedBosses.includes(bossMeta.id)) this.state.defeatedBosses.push(bossMeta.id);
           if (bossMeta.clock && !this.state.clocks.includes(bossMeta.clock)) {
             this.state.clocks.push(bossMeta.clock);
@@ -696,6 +756,7 @@
             return;
           }
           if (bossMeta.finalBoss) {
+            if (this.state.difficulty === 'hard') this.unlockAchievement('hard_clear');
             const key = this.state.logs.length >= 3 ? 'true' : 'normal';
             if (!this.state.endingsSeen.includes(key)) this.state.endingsSeen.push(key);
             this.mode = 'overworld';
@@ -706,7 +767,7 @@
           }
         }
       }
-      this.enemyCooldown = 1.6;
+      this.enemyCooldown = 2.0;
       this.checkAchievements();
       this.mode = 'overworld';
       window.FW2.UI.setScreen('overworld');
@@ -760,6 +821,18 @@
         const ny = this.state.player.y + dy * spd * dt;
         if (!this.isSolid(mapDef, nx, this.state.player.y)) this.state.player.x = nx;
         if (!this.isSolid(mapDef, this.state.player.x, ny)) this.state.player.y = ny;
+
+        // Authentic FNaF World random walking chance encounters!
+        if (this.state.randomEncounters !== false && this.enemyCooldown <= 0 && mapDef.enemies && mapDef.enemies.length) {
+          this.stepAccum = (this.stepAccum || 0) + dt;
+          if (this.stepAccum > 1.35) {
+            this.stepAccum = 0;
+            if (Math.random() < 0.14) {
+              this.startRandomEncounter();
+              return;
+            }
+          }
+        }
       }
 
       // Auto-heal subtle sparkle when standing right on a fountain
@@ -881,19 +954,33 @@
         ctx.fillText(ex.label, lx, ly + 3);
       }
 
-      // Fountains
+      // Fountains (glossy PNG prop!)
       for (const f of mapDef.fountains || []) {
         const x = (f.x + 0.5) * TILE, y = (f.y + 0.5) * TILE;
-        ctx.fillStyle = '#5cf29b';
-        ctx.globalAlpha = 0.25 + Math.sin(this.time * 4) * 0.1;
-        ctx.beginPath(); ctx.arc(x, y, 22, 0, Math.PI * 2); ctx.fill();
-        ctx.globalAlpha = 1;
-        ctx.strokeStyle = '#5cf29b';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath(); ctx.arc(x, y, 14, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = '#fff';
-        ctx.font = 'bold 10px monospace';
-        ctx.fillText('HEAL', x, y + 4);
+        if (!window.FW2.Sprites.drawProp(ctx, 'fountain', x, y, 52, 52)) {
+          ctx.strokeStyle = '#5cf29b'; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(x, y, 14, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.fillStyle = '#b9ffd6'; ctx.font = 'bold 9px monospace';
+        ctx.fillText('HEAL', x, y + 26);
+      }
+
+      // Grand Fazbear Hills Clocktower showing all 8 recovered Core Clocks!
+      if (mapDef.id === 'hills') {
+        const tx = 11.5 * TILE, ty = 3.6 * TILE;
+        window.FW2.Sprites.drawProp(ctx, 'clocktower', tx, ty, 78, 100);
+        if (this.state) {
+          for (let i = 0; i < 8; i++) {
+            const ang = (Math.PI * 2 * i) / 8 - Math.PI / 2;
+            const ox = tx + Math.cos(ang) * 28;
+            const oy = ty - 2 + Math.sin(ang) * 24;
+            const lit = this.state.clocks.length > i;
+            ctx.fillStyle = lit ? '#ffd45c' : 'rgba(20,24,44,0.7)';
+            ctx.strokeStyle = lit ? '#fff' : 'rgba(255,255,255,0.35)';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.arc(ox, oy, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          }
+        }
       }
 
       if (isTitleAttract) {
@@ -922,49 +1009,56 @@
         ctx.fillText(bc.label, x, y + 5);
       }
 
-      // Portals
+      // Portals (glossy PNG prop!)
       for (const p of mapDef.portals || []) {
         const x = (p.x + 0.5) * TILE, y = (p.y + 0.5) * TILE;
         const unlocked = p.secret ? (st.inventory.red_pearl > 0) : (st.clocks.length >= (p.reqClocks || 0));
         ctx.save();
-        ctx.strokeStyle = p.color;
-        ctx.lineWidth = unlocked ? 4 : 2;
-        ctx.globalAlpha = unlocked ? 0.95 : 0.45;
-        ctx.beginPath(); ctx.arc(x, y, 18 + Math.sin(this.time * 5) * 3, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = p.color;
-        ctx.globalAlpha = unlocked ? 0.35 : 0.14;
-        ctx.beginPath(); ctx.arc(x, y, 14, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = unlocked ? 1 : 0.48;
+        const pulse = Math.sin(this.time * 5) * 3;
+        window.FW2.Sprites.drawProp(ctx, p.secret ? 'portal_secret' : 'portal_core', x, y, 52 + pulse, 52 + pulse);
         ctx.restore();
         ctx.fillStyle = '#fff';
         ctx.font = 'bold 10px "Segoe UI", sans-serif';
-        ctx.fillText(p.secret ? 'SUB-4' : 'CORE', x, y - 22);
+        ctx.fillText(p.secret ? 'SUB-4' : 'CORE', x, y - 24);
       }
 
-      // Chests
-      for (const c of mapDef.chests || []) {
-        if (st.openedChests.includes(c.id)) continue;
-        const x = c.x * TILE + 8, y = c.y * TILE + 10;
-        ctx.fillStyle = '#a86424';
-        ctx.strokeStyle = '#ffd45c';
-        ctx.lineWidth = 2;
-        ctx.fillRect(x, y, 24, 18);
-        ctx.strokeRect(x, y, 24, 18);
+      // Glitch Tree secret warp shortcuts!
+      const gtree = GLITCH_TREES[mapDef.id];
+      if (gtree) {
+        const x = (gtree.x + 0.5) * TILE, y = (gtree.y + 0.5) * TILE;
+        const jx = Math.sin(this.time * 24) > 0.8 ? (Math.random() - 0.5) * 4 : 0;
+        window.FW2.Sprites.drawProp(ctx, 'glitch_tree', x + jx, y - 4, 52, 60);
+        ctx.fillStyle = '#33ff88';
+        ctx.font = 'bold 9px monospace';
+        ctx.fillText('WARP?', x, y - 30);
+      }
+
+      // Cupcake Dash Arcade Cabinet (Pinwheel Funhouse)
+      const arcSpot = ARCADE_SPOT[mapDef.id];
+      if (arcSpot) {
+        const x = (arcSpot.x + 0.5) * TILE, y = (arcSpot.y + 0.5) * TILE;
+        window.FW2.Sprites.drawProp(ctx, 'arcade', x, y - 4, 48, 56);
         ctx.fillStyle = '#ffd45c';
-        ctx.fillRect(x + 9, y + 7, 6, 5);
+        ctx.font = 'bold 9px monospace';
+        ctx.fillText('ARCADE', x, y - 30);
       }
 
-      // Memory Log Terminals
+      // Chests (glossy PNG prop!)
+      for (const c of mapDef.chests || []) {
+        const opened = st.openedChests.includes(c.id);
+        const x = (c.x + 0.5) * TILE, y = (c.y + 0.5) * TILE;
+        window.FW2.Sprites.drawProp(ctx, opened ? 'chest_open' : 'chest', x, y, 42, 42);
+      }
+
+      // Memory Log Terminals (glossy PNG prop!)
       for (const lg of mapDef.logs || []) {
         const x = (lg.x + 0.5) * TILE, y = (lg.y + 0.5) * TILE;
         const got = st.logs.includes(lg.id);
-        ctx.fillStyle = got ? '#2e6b58' : '#7b2cbf';
-        ctx.strokeStyle = got ? '#5cf29b' : '#5be0ff';
-        ctx.lineWidth = 2;
-        ctx.fillRect(x - 11, y - 14, 22, 24);
-        ctx.strokeRect(x - 11, y - 14, 22, 24);
-        ctx.fillStyle = '#fff';
+        window.FW2.Sprites.drawProp(ctx, got ? 'terminal_done' : 'terminal', x, y - 2, 44, 48);
+        ctx.fillStyle = got ? '#5cf29b' : '#5be0ff';
         ctx.font = 'bold 9px monospace';
-        ctx.fillText(got ? 'LOG✓' : 'LOG!', x, y - 18);
+        ctx.fillText(got ? 'LOG✓' : 'LOG!', x, y - 24);
       }
 
       // NPCs
@@ -1076,6 +1170,8 @@
       const px = this.state.player.x, py = this.state.player.y;
       const near = (x, y, r = 1.9) => Math.hypot(px - (x + 0.5), py - (y + 0.5)) < r;
       if ((mapDef.chests || []).some(c => !this.state.openedChests.includes(c.id) && near(c.x, c.y, 1.8))) return true;
+      if (GLITCH_TREES[mapDef.id] && near(GLITCH_TREES[mapDef.id].x, GLITCH_TREES[mapDef.id].y, 1.9)) return true;
+      if (ARCADE_SPOT[mapDef.id] && near(ARCADE_SPOT[mapDef.id].x, ARCADE_SPOT[mapDef.id].y, 1.9)) return true;
       if ((mapDef.logs || []).some(l => near(l.x, l.y, 1.8))) return true;
       if ((mapDef.beacons || []).some(b => near(b.x, b.y, 1.7))) return true;
       if ((mapDef.portals || []).some(p => near(p.x, p.y, 1.9))) return true;

@@ -174,6 +174,12 @@
 
         if (window.FW2.UI.isDialogueOpen()) {
           if (key === ' ' || key === 'enter' || key === 'e') window.FW2.UI.advanceDialogue();
+          else if (key === 'escape' && window.FW2.UI.dialogueLocked) {
+            e.preventDefault();
+            const rem = Math.max(0, window.FW2.UI.dialogueQueue.length - window.FW2.UI.dialogueIndex);
+            window.FW2.UI.toast(`🔒 Can't escape! ${rem} line${rem === 1 ? '' : 's'} left!`, 'red');
+            window.FW2.Audio.sfx('cancel');
+          }
           return;
         }
 
@@ -672,6 +678,21 @@
           } else if (n.kind === 'omc') {
             const hasPearl = (this.state.inventory.red_pearl || 0) > 0;
             window.FW2.UI.startDialogue(hasPearl ? window.FW2.Data.DIALOGUES.omc_has_pearl : window.FW2.Data.DIALOGUES.omc_lake);
+          } else if (n.kind === 'ramble') {
+            window.FW2.UI.startDialogue(window.FW2.Data.DIALOGUES.ramble_200, () => {
+              const firstTime = !this.state.seenFlags.includes('ramble_200');
+              if (firstTime) {
+                this.state.seenFlags.push('ramble_200');
+                this.state.tokens += 500;
+                this.state.skillPoints = (this.state.skillPoints || 0) + 1;
+                window.FW2.Audio.sfx('clock');
+                window.FW2.UI.toast('SURVIVED ALL 200 LINES! +500 T & +1 SP!', 'gold');
+              } else {
+                window.FW2.UI.toast('You listened to all 200 lines... AGAIN?!', 'pink');
+              }
+              window.FW2.UI.updateHUD(this.state, mapDef);
+              this.autoSave();
+            }, { locked: true });
           } else if (n.kind === 'recruit') {
             const ch = window.FW2.Data.CHARACTERS[n.charId];
             window.FW2.UI.triggerChallengerFlash(ch.id, () => {
@@ -1162,8 +1183,8 @@
         if (n.kind === 'recruit' && st.unlockedChars.includes(n.charId)) continue;
         const x = (n.x + 0.5) * TILE, y = (n.y + 0.5) * TILE;
         drawHero(ctx, n.sprite, x, y, 30, { time: this.time + n.x });
-        const marker = n.kind === 'shop' ? 'SHOP' : n.kind === 'recruit' ? 'JOIN!' : n.kind === 'fishing' ? 'FISH' : '!';
-        ctx.fillStyle = n.kind === 'recruit' ? '#ffd45c' : '#5be0ff';
+        const marker = n.kind === 'shop' ? 'SHOP' : n.kind === 'recruit' ? 'JOIN!' : n.kind === 'fishing' ? 'FISH' : n.kind === 'ramble' ? '200!' : '!';
+        ctx.fillStyle = n.kind === 'recruit' ? '#ffd45c' : n.kind === 'ramble' ? '#ff6fb5' : '#5be0ff';
         ctx.font = 'bold 10px monospace';
         ctx.fillText(marker, x, y - 24 + Math.sin(this.time * 5) * 2);
       }

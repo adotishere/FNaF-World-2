@@ -714,6 +714,28 @@ html, body {
   display: none;
 }
 
+.dialogue-box.dialogue-locked {
+  border-color: rgba(255, 91, 110, 0.92);
+  box-shadow: 0 0 0 3px rgba(255, 91, 110, 0.28), 0 12px 36px rgba(0, 0, 0, 0.78);
+  animation: lockedPulse 1.8s ease-in-out infinite;
+}
+
+.dialogue-box.dialogue-locked .dialogue-tag {
+  color: #ff6b7d;
+  font-weight: 800;
+}
+
+@keyframes lockedPulse {
+  0%, 100% { border-color: rgba(255, 91, 110, 0.85); }
+  50% { border-color: rgba(255, 212, 92, 0.95); }
+}
+
+body.dialogue-lock-active #overworld-hud,
+body.dialogue-lock-active #touch-controls,
+body.dialogue-lock-active #game-canvas {
+  pointer-events: none;
+}
+
 .dialogue-portrait-wrap {
   width: 84px;
   height: 84px;

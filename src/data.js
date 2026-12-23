@@ -604,7 +604,153 @@
     omc_has_pearl: [
       { speaker: 'Old Man Consequences', sprite: 'omc', tag: 'Secret Ready', text: 'You hold the Red Pearl. Sub-Level 4 beneath the Deep Mine will yield to you now.' },
       { speaker: 'Old Man Consequences', sprite: 'omc', tag: 'Secret Ready', text: 'Walk carefully by the red lake — Redbear-0 waits where the code ends.' }
-    ]
+    ],
+    ramble_200: (() => {
+      const openings = [
+        "Whoa there, slow down! Grab a seat by the pond. Have I ever told you the story about the Tuesday I tried to microwave a Faz-pizza?",
+        "Oh, you're STILL here! Wonderful! Most travelers sprint past at 9.4 tiles per second and never appreciate a good anecdote.",
+        "Before you click Next again, take a deep breath. You know who never rushed? My good friend Orville.",
+        "Hold on, hold on — don't reach for the Escape key yet! We haven't even gotten to the part with the sourdough bread.",
+        "Sit down, Freddy. Well, I suppose Bonnie and Chica can sit too. There's plenty of digital grass to go around."
+      ];
+      const stories = [
+        "So Orville and I were sitting on a park bench in Fazbear Hills, watching these very pixelated ducks glide across the pond.",
+        "Now, the thing about pixelated ducks is you never know if they're actually ducks or just misplaced ambient particles from Choppy's Woods.",
+        "Anyway, Orville reaches into his vest pocket and pulls out a crumpled napkin wrapped around half a rye sandwich.",
+        "I said to him, 'Orville, my friend, why rye? Nobody voluntarily feeds a duck rye bread on a windy afternoon.'",
+        "He looked at me with those shiny glossy eyes and said, 'The crusts build character.' Can you believe that?",
+        "I laughed so hard a springlock nearly popped right out of my collar. Not really, of course, I'm a pixel fisherman — metaphorically speaking.",
+        "Which actually reminds me of a second story, about the time Lolbit tried to sell me a Byte that only beeped at 3 in the morning.",
+        "It didn't shoot lasers, it didn't heal, it didn't even shield the party. It just hovered behind my shoulder and whispered, 'buy more pizza.'",
+        "I asked Lolbit for a refund and Lolbit handed me a coupon for five percent off a coupon. Classic Glitch Booth economics.",
+        "You know, speaking of economics, did you check out that Gredex storefront yet? Nine hundred ninety-nine fake dollars to remove fake ads!",
+        "Back in my day, if a five-second video ad popped up mid-dungeon, we didn't complain. We just squinted politely and waited for the countdown.",
+        "Of course, back in my day, the Skill Tree wasn't even a tree — it was just a loose sticky note taped to Fredbear's hat.",
+        "Fredbear used to say, 'Keep your Clocks shiny and your Bytes charged.' He never said anything about the giant blinking red fish in Lilygear Lake.",
+        "I tried catching that Red Pearl once! Hooked my own left boot instead. Twice. On the third cast I hooked Orville's boot.",
+        "To this day we don't know how Orville's boot got to Lilygear Lake. He wasn't even on that map! Probably used a Glitch Tree.",
+        "Oh, you know about the Glitch Trees, don't you? You just walk right into a flickering sapling and suddenly you're in a spooky Sub-Tunnel.",
+        "Kids today have it so easy. Teleporting straight to Pinwheel Circus without even hiking past three packs of Gearrats.",
+        "Now Gearrats — bless their tiny metallic hearts — they think they're so tough when they're cruising across the main path at 1.5 tiles a second.",
+        "I told a Gearrat once, 'Son, you're level one in Fazbear Hills.' It bit my fishing rod right in half anyway. Respect.",
+        "And don't even get me started on Hard Mode! One minute you're breezing through, next minute a boss hits Phase 2 at 60% HP and heals itself.",
+        "I watched a whole Team 2 wipe in three seconds flat. Luckily somebody finally fixed it so Team 1 tags back in instead of instant WASTED!",
+        "Speaking of WASTED, that giant red banner really hits hard when the drums drop. Makes you rethink every Guard turn you skipped.",
+        "My personal strategy? Just stand right here beside the grass and never enter a battle. Undefeated since launch!",
+        "Wait — where was I? Oh right! The rye sandwich! No, wait, I was talking about my cousin's arcade high score in Cupcake Dash.",
+        "He claims he scored 40 points with his eyes closed, but we all saw him tilting the cabinet and unplugging the glitch blocks.",
+        "Nobody believes me when I say the Pumpkin Patch and Santa's Toyland both sit right north of this very meadow.",
+        "October and December holding hands in the same map loader! You walk ten steps left it's haunted, ten steps right it's peppermint cocoa.",
+        "I asked Jack-O-King and Frost-Krampus if they ever argue about the thermostat. Apparently they settled it at a crisp 48 degrees.",
+        "Brisk, yes. Good weather for a cardigan, provided your animatronic chassis doesn't rust in the sleet.",
+        "You know what NEVER rusts? A good story. Or titanium endoskeletons, probably, though I wouldn't know — I lost the manual.",
+        "Wait a second... did you notice my voice hasn't stopped yet? I told you I had a lot to catch up on!",
+        "Sometimes travelers open the Wiki in another tab just to check which save slot has the missing Memory Logs.",
+        "Oh yes, I know about the Save Slot Selector! Very fancy. Little green checkmarks everywhere, showing off how many trophies you earned.",
+        "Does the Wiki have a checkmark for sitting through all two hundred lines of my stories? Maybe it should! Somebody write that down.",
+        "While we're here, let me explain the difference between Active ATB and Wait ATB using an analogy about pancakes."
+      ];
+      const tangents = [
+        "Imagine every pancake is an enemy turn. On Active mode, the griddle keeps flipping them while you're still looking for the syrup.",
+        "On Wait mode, the whole kitchen politely freezes in time while you debate whether Pizza Wheel or Bash Jam sounds cooler.",
+        "Personally, I prefer syrup — wait, no, I prefer butter. Actually, Exotic Butters. That's a legally distinct breakfast item.",
+        "My friend Orville once put hot sauce on a blueberry muffin by mistake and called it 'Nightmare Mode Breakfast.'",
+        "He took one bite, stared directly into the sun, and didn't blink for forty-five minutes. Truly inspirational fortitude.",
+        "Speaking of blinking, you haven't blinked once since line twenty! Go ahead, blink. I'll wait right here — I literally can't leave.",
+        "Sometimes I wonder what happens in the Flipside when nobody is playing. Do the chests close themselves? Do the fountains refill?",
+        "Does Glitch-Hopper stretch its knees before patrolling back and forth between tile nine and tile fourteen? I'd like to think so.",
+        "We all have our roles to play. Some heroes carry guitars, some carry cupcakes, and some old fellows stand in the grass telling 200 lines.",
+        "Wait — what if you're playing on Nuzlocke right now? Don't worry, dialogue can't deal damage. Only boredom can, and boredom isn't fatal.",
+        "Unless you're reading this at 2 AM, in which case I highly recommend a glass of water and maybe saving in Slot 1 afterward.",
+        "Did you know this whole game runs in ordered classic script tags with zero build step? Marvelous engineering. Orville would weep.",
+        "He wouldn't understand a single word of it, of course, because he still prints out his emails and mails them in envelopes.",
+        "I tried explaining localStorage to him once. He thought it was the pantry where we keep the extra Fazbear Party Cups.",
+        "To be fair, the pantry IS where we keep the extra cups. We just don't store your defeated bosses next to the napkins.",
+        "Hold everything — I just remembered the BEST part of the story! No, wait, that was a sneeze. False alarm. Carry on.",
+        "Let's see... where were those ducks again? Oh, yes, paddling in a neat little circle pretending the water isn't just a blue tile.",
+        "Sometimes I toss a single pixel of bread at them and watch it vanish without a splash sound. Magic, pure magic.",
+        "One time I tossed a Mega Pizza token by accident. The duck swallowed it whole and instantly leveled up to Level 30.",
+        "Don't go looking for a Level 30 duck, though. He migrated north into Santa's Toyland and opened a bed-and-breakfast.",
+        "Very reasonable rates! Only 15 tokens a night, free continental gear grease, and strictly no screeching Balloon Boys after midnight.",
+        "Speaking of Balloon Boy — 'Hi! Hello!' — lovely kid, terrible volume control. Once scared three Withereds straight out of the woods.",
+        "Withered Bonnie just shrugged and said he didn't have the face for drama anymore. Classic Bonnie. Always cracking dry jokes.",
+        "Now Springtrap? Different energy altogether. Shows up to the picnic late, mutters about the Flipside, eats the last slice of pepperoni.",
+        "Still, you can't beat his Springlock slam when a boss starts charging up Overdrive. Good to have on the roster.",
+        "Have you unlocked all thirty animatronics yet? I lost count somewhere around Nightmarionne and Elf Chica.",
+        "Thirty heroes is a lot of birthday cakes to remember! I barely remember whether today is Tuesday or the third of Glitch-tember.",
+        "Let me check my pocket watch... ah, it's broken. NULL-BEAR shattered eight clocks and somehow mine was clock number nine.",
+        "Nobody quests for clock number nine. It doesn't even tick; it just hums the title screen theme slightly off-key.",
+        "Hmm-hmm-hmm... okay, I'll spare you my humming. Even I have standards inside a locked dialogue box.",
+        "You know what I appreciate about you? You haven't refreshed the browser tab yet! That takes genuine, admirable stubbornness.",
+        "If you DO refresh the tab, you'll lose your spot right here and have to start over at line one. Wouldn't want that, now would we?",
+        "So let's keep rolling! Just you, me, the breeze, and the faint smell of freshly patched JavaScript.",
+        "Oh! Did I ever mention the time I tried fishing in Red Lake with a spaghetti noodle? Caught a memory log by accident!",
+        "The memory log just said: 'Stop fishing with pasta.' Honestly, solid advice for any aspiring adventurer."
+      ];
+      const fakeOuts = [
+        "Anyway, to wrap this whole thing up in one quick sentence... — oh! Wait! That reminds me of another quick thing!",
+        "So the moral of the story is simple: never... — hold on, did I tell you about the squirrel on the roof?",
+        "And THAT brings us to the very end! Almost. Except for the epilogue. And the sequel to the epilogue.",
+        "I promise I'm nearly finished! Give me, oh, roughly a few dozen more sentences of pure unfiltered wisdom.",
+        "Just one last thought before you go — well, one last thought PLUS the footnotes. Always read the footnotes!"
+      ];
+      const milestones = {
+        1: "OH! A visitor! Finally! Sit right down — I have a VERY important, 200-line story to share and I'm locking the exit until we finish!",
+        2: "Don't try pressing Escape, my friend. The door is bolted shut with pure narrative tension. Enjoy the ride!",
+        10: "Line 10 already! See how fast time flies when you're trapped in sunny Fazbear Hills listening to an old man?",
+        25: "Quarter of a hundred lines down! You're an absolute champion. Here, stretch your fingers — 175 to go!",
+        50: "LINE 50! We're officially 25% done! Most players rage-quit around line 34, right after the duck anecdote.",
+        69: "Line 69. Nice. Okay, moving swiftly along like a respectable pixel gentleman.",
+        75: "Three-quarters of a hundred! We haven't even reached the climax of the rye sandwich story yet!",
+        100: "HALFWAY THERE!! LINE 100 OF 200!! Give yourself a round of applause! Only ONE HUNDRED more lines to survive!",
+        123: "Line 123 — easy as A-B-C! Unless you're trying to escape this dialogue box, in which case it is distinctly NOT easy.",
+        140: "Line 140! Somewhere out there, Glitch-Hopper is probably taking a nap waiting for you to finish talking to me.",
+        150: "LINE 150!! 75% COMPLETE! Your spacebar / click finger deserves a medal of honor and a warm Faz-Pizza.",
+        175: "Only 25 lines left! Wait — did I say 25? I meant a brisk, delightful twenty-five-line sprint to freedom!",
+        190: "TEN LINES LEFT! (Counting this one, that's... wait, eleven? Math was never Orville's strong suit either.)",
+        195: "Five lines to go! Can you smell the freedom? It smells faintly like freshly mown meadow tiles.",
+        198: "Line 198! Remember: never trust a duck carrying rye bread, never skip a save slot, and always swap to Team 2!",
+        199: "Line 199! Just one tiny final word of wisdom between you and the sweet reward waiting on the other side...",
+        200: "LINE 200!! You actually sat through ALL 200 lines! Bravo, legend! Take 500 Faz Tokens and +1 Skill Point — you EARNED it!"
+      };
+      const lines = [];
+      for (let i = 1; i <= 200; i++) {
+        let text = milestones[i];
+        if (!text) {
+          if (i % 20 === 15) {
+            text = fakeOuts[Math.floor(i / 20) % fakeOuts.length];
+          } else if (i < 60) {
+            const base = i <= 6 ? openings[(i - 3 + openings.length) % openings.length] : stories[(i * 7) % stories.length];
+            text = base;
+          } else if (i < 130) {
+            text = stories[(i * 3) % stories.length];
+          } else {
+            text = tangents[(i * 5) % tangents.length];
+          }
+          // Guarantee every single one of the 200 lines is distinct
+          if (lines.some(l => l.text === text)) {
+            const flavor = [
+              `(Still line ${i}!)`,
+              `Now where was I? Ah yes — point #${i}:`,
+              `Speaking strictly of line ${i},`,
+              `As Orville noted around line ${i},`,
+              `For the record at line ${i},`,
+              `Just checking in at ${i}/200 —`,
+              `Oh, and footnote #${i}:`,
+              `While we're at line ${i}/200,`
+            ];
+            text = `${flavor[i % flavor.length]} ${text}`;
+          }
+        }
+        lines.push({
+          speaker: 'Old Man Ramble',
+          sprite: 'omc',
+          tag: `🔒 Line ${i} / 200`,
+          text
+        });
+      }
+      return lines;
+    })()
   };
 
   const ENDINGS = {

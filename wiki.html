@@ -94,8 +94,129 @@
       flex-direction: column;
       gap: 6px;
     }
-    .wiki-card.hidden-by-search {
+    .wiki-card.hidden-by-search,
+    .wiki-card.hidden-by-progress {
       display: none;
+    }
+    .wiki-card.is-done {
+      border-color: rgba(92, 242, 155, 0.72);
+      background: linear-gradient(160deg, rgba(20, 58, 48, 0.88), rgba(24, 34, 68, 0.9));
+      box-shadow: 0 0 0 1px rgba(92, 242, 155, 0.22);
+    }
+    .wiki-card.is-dead {
+      border-color: rgba(255, 91, 110, 0.78);
+      background: linear-gradient(160deg, rgba(66, 18, 32, 0.88), rgba(28, 22, 46, 0.9));
+    }
+    .wiki-card.is-missing {
+      opacity: 0.78;
+    }
+    .wiki-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      align-self: flex-start;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font: 800 0.68rem var(--font-mono);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-muted);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .wiki-status-badge.done {
+      background: rgba(92, 242, 155, 0.18);
+      color: #5cf29b;
+      border-color: rgba(92, 242, 155, 0.55);
+    }
+    .wiki-status-badge.dead {
+      background: rgba(255, 91, 110, 0.22);
+      color: #ff6b7d;
+      border-color: rgba(255, 91, 110, 0.65);
+    }
+    .wiki-save-panel {
+      padding: 14px 18px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(16, 26, 56, 0.95), rgba(22, 44, 58, 0.92));
+      border: 1.5px solid rgba(92, 242, 155, 0.4);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .wiki-save-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .wiki-save-controls label {
+      font: 800 0.8rem var(--font-mono);
+      color: #5cf29b;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .wiki-select {
+      padding: 7px 10px;
+      border-radius: 9px;
+      border: 1.5px solid rgba(91, 224, 255, 0.45);
+      background: #0a0f24;
+      color: var(--text-main);
+      font: 700 0.85rem var(--font-ui);
+      cursor: pointer;
+    }
+    .wiki-progress-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+    }
+    .wiki-prog-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font: 800 0.72rem var(--font-mono);
+      background: rgba(10, 15, 36, 0.78);
+      border: 1px solid rgba(91, 224, 255, 0.3);
+      color: #dfe8ff;
+    }
+    .wiki-prog-pill.complete {
+      border-color: rgba(92, 242, 155, 0.7);
+      color: #5cf29b;
+      background: rgba(20, 62, 48, 0.78);
+    }
+    .wiki-overall-bar {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(8, 12, 26, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+    .wiki-overall-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #5be0ff, #5cf29b, #ffd45c);
+      transition: width 0.25s ease;
+    }
+    .wiki-variant-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 2px;
+    }
+    .wiki-var-chip {
+      padding: 1px 6px;
+      border-radius: 6px;
+      font: 700 0.65rem var(--font-mono);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-muted);
+      background: rgba(8, 12, 26, 0.45);
+      opacity: 0.55;
+    }
+    .wiki-var-chip.unlocked {
+      opacity: 1;
+      color: #fff;
+      border-color: currentColor;
+      background: rgba(92, 242, 155, 0.18);
     }
     .wiki-sprite-head {
       display: flex;
@@ -141,6 +262,25 @@
         <a href="index.html" class="btn btn-primary">▶ Play Game</a>
       </div>
     </header>
+
+    <section class="wiki-save-panel" aria-label="Save Progress Tracker">
+      <div class="wiki-save-controls">
+        <label for="wiki-save-select">Save Slot:</label>
+        <select id="wiki-save-select" class="wiki-select"></select>
+        <label for="wiki-status-filter">Show:</label>
+        <select id="wiki-status-filter" class="wiki-select">
+          <option value="all">All Entries</option>
+          <option value="done">Completed Only</option>
+          <option value="missing">Missing Only</option>
+        </select>
+        <button id="wiki-refresh-save" type="button" class="btn btn-small btn-secondary">↻ Refresh Save</button>
+        <span id="wiki-save-meta" class="info-meta">Select a save slot to highlight everything you've completed!</span>
+      </div>
+      <div id="wiki-overall-wrap" hidden>
+        <div class="wiki-overall-bar"><div id="wiki-overall-fill" class="wiki-overall-fill"></div></div>
+      </div>
+      <div id="wiki-progress-grid" class="wiki-progress-grid" hidden></div>
+    </section>
 
     <div class="wiki-search-bar">
       <input id="wiki-search" type="search" class="wiki-search" placeholder="Search heroes, bosses, endings, zones, Chips, Bytes, Skill Tree, logs, quests...">
@@ -257,11 +397,23 @@
         const sec = el('section', 'wiki-section');
         sec.id = id;
         const h = el('h2', '');
-        h.append(el('span', '', title), el('span', 'badge gold', badgeText));
+        const badge = el('span', 'badge gold', badgeText);
+        badge.dataset.baseText = badgeText;
+        badge.dataset.sectionBadge = id;
+        h.append(el('span', '', title), badge);
         const grid = el('div', 'wiki-grid');
         sec.append(h, grid);
         root.appendChild(sec);
         return grid;
+      };
+
+      const tagCard = (card, cat, id, extra = {}) => {
+        card.dataset.wikiCat = cat;
+        card.dataset.wikiId = id;
+        if (extra.boss) card.dataset.isBoss = '1';
+        const statusSlot = el('div', 'wiki-status-slot');
+        card.prepend(statusSlot);
+        return card;
       };
 
       document.getElementById('wiki-summary-line').textContent =
@@ -293,6 +445,7 @@
           const locList = whereHero[ch.id] ? whereHero[ch.id].join(' · ') : (['freddy','bonnie','chica'].includes(ch.id) ? 'Starter Party (Start of Game)' : 'Random Challenger Duel');
           card.appendChild(el('div', 'info-meta', `📍 Where: ${locList}${['freddy','bonnie','chica'].includes(ch.id) ? '' : ' or Challenger Duel'}`));
           if (D.RECRUIT_QUOTES[ch.id]) card.appendChild(el('div', 'info-meta', `"${D.RECRUIT_QUOTES[ch.id]}"`));
+          tagCard(card, 'hero', ch.id);
           g.appendChild(card);
         });
       }
@@ -319,6 +472,7 @@
           );
           if ((m.logs || []).length) card.appendChild(el('div', 'badge pink', `Memory Log: ${m.logs.map(l => l.id).join(', ')}`));
           if ((m.beacons || []).length) card.appendChild(el('div', 'badge green', 'Puzzle: 3-Beacon Seal (1 → 2 → 3)'));
+          tagCard(card, 'zone', zid);
           g.appendChild(card);
         });
       }
@@ -342,6 +496,7 @@
           card.append(el('div', 'info-meta', en.desc || ''));
           card.append(el('div', 'info-meta', `Moves: ${en.moves.map(mv => mv.name).join(', ')}`));
           if (en.phaseLine) card.appendChild(el('div', 'info-meta', `Phase 2: "${en.phaseLine}"`));
+          tagCard(card, 'enemy', en.id, { boss: !!en.boss });
           g.appendChild(card);
         });
       }
@@ -353,18 +508,21 @@
           const card = el('div', 'wiki-card');
           const loc = [...(whereChip[c.id] || []), shopStr].join(' | ');
           card.append(el('div', 'info-card-head', `CHIP: ${c.name}`), el('span', 'badge green', `${c.cost} T`), el('div', 'info-meta', c.desc), el('div', 'info-meta', `Where: ${loc}`));
+          tagCard(card, 'chip', c.id);
           g.appendChild(card);
         });
         Object.values(D.BYTES).forEach(b => {
           const card = el('div', 'wiki-card');
           const loc = [...(whereByte[b.id] || []), ...(b.id === 'bee_byte' ? ['Starter Byte'] : []), shopStr].join(' | ');
           card.append(el('div', 'info-card-head', `BYTE: ${b.name}`), el('span', 'badge gold', `${b.cost} T · Upgradeable Lv1→Lv5`), el('div', 'info-meta', `${b.desc} (Base every ${b.interval}s)`), el('div', 'info-meta', `Where: ${loc}`));
+          tagCard(card, 'byte', b.id);
           g.appendChild(card);
         });
         Object.values(D.ITEMS).forEach(i => {
           const card = el('div', 'wiki-card');
           const loc = i.key ? (whereItem[i.id] || ['Special Event']).join(' | ') : [...(whereItem[i.id] || []), shopStr].join(' | ');
           card.append(el('div', 'info-card-head', `ITEM: ${i.name}`), el('span', 'badge ' + (i.key ? 'pink' : ''), i.key ? 'KEY ITEM' : `${i.cost} T`), el('div', 'info-meta', i.desc), el('div', 'info-meta', `Where: ${loc}`));
+          tagCard(card, 'item', i.id);
           g.appendChild(card);
         });
       }
@@ -380,6 +538,7 @@
             el('span', 'badge gold', `${s.cost} SP ${s.req ? `· Requires ${s.req}` : '· Root Node'}`),
             el('div', 'info-meta', s.desc)
           );
+          tagCard(card, 'skill', s.id);
           g.appendChild(card);
         });
       }
@@ -390,11 +549,13 @@
         Object.values(D.CLOCK_INFO).forEach(cl => {
           const card = el('div', 'wiki-card');
           card.append(el('div', 'info-card-head', `⏰ ${cl.name}`), el('div', 'info-meta', `Where: ${whereClock[cl.id] || cl.zone}`));
+          tagCard(card, 'clock', cl.id);
           g.appendChild(card);
         });
         Object.values(D.MEMORY_LOGS).forEach(lg => {
           const card = el('div', 'wiki-card');
           card.append(el('div', 'info-card-head', lg.title), el('span', 'badge pink', lg.zone), el('div', 'info-meta', lg.text));
+          tagCard(card, 'log', lg.id);
           g.appendChild(card);
         });
       }
@@ -405,11 +566,13 @@
         D.SIDE_QUESTS.forEach(q => {
           const card = el('div', 'wiki-card');
           card.append(el('div', 'info-card-head', q.title), el('span', 'badge green', `From: ${q.npc}`), el('div', 'info-meta', `${q.desc} Reward: ${q.rewardLabel} + 1 SP`));
+          tagCard(card, 'quest', q.id);
           g.appendChild(card);
         });
         D.COLISEUM_WAVES.forEach((w, i) => {
           const card = el('div', 'wiki-card');
           card.append(el('div', 'info-card-head', w.name), el('span', 'badge gold', `+${w.tokens} T`), el('div', 'info-meta', `Enemies: ${w.enemies.join(' + ')} (Pinwheel Circus)`));
+          tagCard(card, 'coliseum', String(i + 1));
           g.appendChild(card);
         });
       }
@@ -420,6 +583,7 @@
         D.ACHIEVEMENTS.forEach(a => {
           const card = el('div', 'wiki-card');
           card.append(el('div', 'info-card-head', `★ ${a.name}`), el('div', 'info-meta', a.desc));
+          tagCard(card, 'trophy', a.id);
           g.appendChild(card);
         });
       }
@@ -430,12 +594,21 @@
         endings.forEach(e => {
           const card = el('div', 'wiki-card');
           card.style.borderLeft = `4px solid ${e.color}`;
+          const varRow = el('div', 'wiki-variant-row');
+          Object.values(window.FW2.Endings.DIFF_VARIANTS || {}).forEach(dv => {
+            const chip = el('span', 'wiki-var-chip', dv.badge + ' ' + dv.key.toUpperCase());
+            chip.dataset.varId = `${e.id}__${dv.key}`;
+            chip.style.color = dv.color;
+            varRow.appendChild(chip);
+          });
           card.append(
             el('div', 'info-card-head', `#${e.num} · ${e.title}`),
             el('span', 'badge', e.cat),
             el('div', 'info-meta', `How to unlock: ${e.how}`),
-            el('div', 'info-meta', e.text)
+            el('div', 'info-meta', e.text),
+            varRow
           );
+          tagCard(card, 'ending', e.id);
           g.appendChild(card);
         });
       }
@@ -455,24 +628,287 @@
           { t: 'Hardcore & Nuzlocke Modes', d: 'Title Screen Mode cycles Normal → Hard ★ → Hardcore 💀 (save deleted on wipe!) → Nuzlocke ☠ (KO’d heroes permanently die!) → HC+Nuzlocke 💀☠.' },
           { t: 'Sprint Button', d: 'Hold Shift OR click the HUD Sprint button to run nearly twice as fast (5.4 → 9.4 tiles/sec) across all 20 regions!' },
           { t: 'Find: Heroes Chip', d: 'Chest in Dusting Fields (17,2) or Lolbit Shop (140T). Raises Challenger duel odds from 20% → 65% on BOTH patrols & random encounters, plus +10% party SPD!' },
-          { t: 'Gredex Storefront', d: 'Accessible from HUD Store → Gredex Checkout ↗ (gredex.html). Simulated game storefront checkout (no real payments).' }
+          { t: 'Gredex Storefront', d: 'Accessible from HUD Store → Gredex Checkout ↗ (gredex.html). Simulated game storefront checkout (no real payments).' },
+          { t: 'Old Man Ramble (200-Line NPC)', d: 'Located in Fazbear Hills (8,9) right below the main path by the pond. Locks you in an unskippable 200-line monologue (Escape & HUD blocked). Survive all 200 lines for +500 Faz Tokens & +1 Skill Point!', flagId: 'ramble_200' }
         ];
         notes.forEach(n => {
           const card = el('div', 'wiki-card');
           card.append(el('div', 'info-card-head', n.t), el('div', 'info-meta', n.d));
+          if (n.flagId) tagCard(card, 'flag', n.flagId);
           g.appendChild(card);
         });
       }
 
-      // Live search filter across ALL wiki cards!
+      // --- SAVE SLOT SELECTOR & LIVE COMPLETION TRACKER ---
+      const SAVE_PREFIX = 'fw2_save_slot_';
+      const saveSelect = document.getElementById('wiki-save-select');
+      const statusFilter = document.getElementById('wiki-status-filter');
+      const saveMetaEl = document.getElementById('wiki-save-meta');
+      const overallWrap = document.getElementById('wiki-overall-wrap');
+      const overallFill = document.getElementById('wiki-overall-fill');
+      const progGrid = document.getElementById('wiki-progress-grid');
       const search = document.getElementById('wiki-search');
-      search.addEventListener('input', () => {
+      const MODE_LABELS = {
+        normal: 'Normal',
+        hard: 'Hard ★',
+        hardcore: 'Hardcore 💀',
+        nuzlocke: 'Nuzlocke ☠',
+        hc_nuz: 'HC+Nuzlocke 💀☠'
+      };
+
+      function readSave(slot) {
+        try {
+          const raw = localStorage.getItem(SAVE_PREFIX + slot);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (!parsed || !parsed.state) return null;
+          return parsed;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function populateSaveDropdown(preferredVal = null) {
+        const prev = preferredVal !== null ? preferredVal : saveSelect.value;
+        saveSelect.innerHTML = '';
+        const noneOpt = document.createElement('option');
+        noneOpt.value = '';
+        noneOpt.textContent = 'None (Catalog View)';
+        saveSelect.appendChild(noneOpt);
+        let firstNonEmpty = '';
+        for (let s = 1; s <= 3; s++) {
+          const data = readSave(s);
+          const opt = document.createElement('option');
+          opt.value = String(s);
+          if (data && data.state) {
+            if (!firstNonEmpty) firstNonEmpty = String(s);
+            const st = data.state;
+            const zName = (maps[st.currentMap] && maps[st.currentMap].name) || st.currentMap || 'Fazbear Hills';
+            const mode = MODE_LABELS[st.difficulty] || 'Normal';
+            const clocks = (st.clocks || []).length;
+            const savedAt = data.savedAt ? ` · ${data.savedAt}` : '';
+            opt.textContent = `Slot ${s} — ${zName} (${mode}, ${clocks}/8 Clocks${savedAt})`;
+          } else {
+            opt.textContent = `Slot ${s} — (Empty)`;
+          }
+          saveSelect.appendChild(opt);
+        }
+        if (prev && Array.from(saveSelect.options).some(o => o.value === prev)) {
+          saveSelect.value = prev;
+        } else {
+          saveSelect.value = firstNonEmpty;
+        }
+      }
+
+      function applyFilters() {
         const q = search.value.trim().toLowerCase();
+        const mode = statusFilter.value;
+        const hasSave = !!saveSelect.value && !!readSave(saveSelect.value);
         document.querySelectorAll('.wiki-card').forEach(c => {
-          const match = !q || c.textContent.toLowerCase().includes(q);
-          c.classList.toggle('hidden-by-search', !match);
+          const textMatch = !q || c.textContent.toLowerCase().includes(q);
+          let progMatch = true;
+          if (hasSave && c.dataset.wikiCat) {
+            const isDone = c.classList.contains('is-done');
+            if (mode === 'done') progMatch = isDone;
+            else if (mode === 'missing') progMatch = !isDone;
+          }
+          c.classList.toggle('hidden-by-search', !textMatch);
+          c.classList.toggle('hidden-by-progress', !progMatch);
         });
+      }
+
+      function applySaveProgress() {
+        const slot = saveSelect.value;
+        const data = slot ? readSave(slot) : null;
+        const st = data && data.state ? data.state : null;
+
+        // Reset section badges
+        document.querySelectorAll('[data-section-badge]').forEach(b => {
+          b.textContent = b.dataset.baseText;
+        });
+
+        if (!st) {
+          saveMetaEl.textContent = slot
+            ? `Save Slot ${slot} is empty. Start a game or pick another slot!`
+            : 'Select a save slot to highlight everything you’ve completed!';
+          overallWrap.hidden = true;
+          progGrid.hidden = true;
+          document.querySelectorAll('.wiki-card[data-wiki-cat]').forEach(card => {
+            card.classList.remove('is-done', 'is-missing', 'is-dead');
+            const ss = card.querySelector('.wiki-status-slot');
+            if (ss) ss.innerHTML = '';
+            card.querySelectorAll('.wiki-var-chip').forEach(ch => ch.classList.remove('unlocked'));
+          });
+          applyFilters();
+          return;
+        }
+
+        const unlocked = st.unlockedChars || [];
+        const dead = (st.difficulty === 'nuzlocke' || st.difficulty === 'hc_nuz') ? (st.deadChars || []) : [];
+        const visited = st.visitedMaps || [];
+        const seenEnemies = st.seenEnemies || [];
+        const defeatedBosses = st.defeatedBosses || [];
+        const ownedChips = st.ownedChips || [];
+        const eqChips = st.equippedChips || [];
+        const ownedBytes = st.ownedBytes || [];
+        const eqBytes = st.equippedBytes || [];
+        const byteLevels = st.byteLevels || {};
+        const inv = st.inventory || {};
+        const skills = st.skills || [];
+        const clocks = st.clocks || [];
+        const logs = st.logs || [];
+        const claimed = st.claimedQuests || [];
+        const colWave = st.coliseumWave || 0;
+        const achs = st.achievements || [];
+        const endingsSeen = st.endingsSeen || [];
+        const endVars = st.endingVariants || [];
+        const flags = st.seenFlags || [];
+        const roster = st.roster || {};
+
+        const totals = {};
+        const dones = {};
+        const bump = (k, ok) => {
+          totals[k] = (totals[k] || 0) + 1;
+          if (ok) dones[k] = (dones[k] || 0) + 1;
+        };
+
+        document.querySelectorAll('.wiki-card[data-wiki-cat]').forEach(card => {
+          const cat = card.dataset.wikiCat;
+          const id = card.dataset.wikiId;
+          let isDone = false;
+          let isDead = false;
+          let label = '○ MISSING';
+
+          if (cat === 'hero') {
+            isDone = unlocked.includes(id);
+            isDead = dead.includes(id);
+            const lvl = (roster[id] && roster[id].level) || 1;
+            label = isDead ? `☠ DEAD · Lv${lvl}` : isDone ? `✓ UNLOCKED · Lv${lvl}` : '○ LOCKED';
+          } else if (cat === 'zone') {
+            isDone = visited.includes(id);
+            label = isDone ? '✓ DISCOVERED' : '○ UNVISITED';
+          } else if (cat === 'enemy') {
+            const isBoss = card.dataset.isBoss === '1';
+            isDone = isBoss ? (defeatedBosses.includes(id) || seenEnemies.includes(id)) : seenEnemies.includes(id);
+            label = isDone ? (isBoss ? '✓ DEFEATED' : '✓ SEEN') : (isBoss ? '○ UNDEFEATED' : '○ UNSEEN');
+          } else if (cat === 'chip') {
+            isDone = ownedChips.includes(id);
+            label = isDone ? (eqChips.includes(id) ? '✓ EQUIPPED' : '✓ OWNED') : '○ MISSING';
+          } else if (cat === 'byte') {
+            isDone = ownedBytes.includes(id);
+            const bl = byteLevels[id] || 1;
+            label = isDone ? (eqBytes.includes(id) ? `✓ EQUIPPED · Lv${bl}` : `✓ OWNED · Lv${bl}`) : '○ MISSING';
+          } else if (cat === 'item') {
+            const qty = inv[id] || 0;
+            isDone = qty > 0;
+            label = isDone ? `✓ IN BAG ×${qty}` : '○ NOT HELD';
+          } else if (cat === 'skill') {
+            isDone = skills.includes(id);
+            label = isDone ? '✓ LEARNED' : '○ LOCKED';
+          } else if (cat === 'clock') {
+            isDone = clocks.includes(id);
+            label = isDone ? '✓ RECOVERED' : '○ MISSING';
+          } else if (cat === 'log') {
+            isDone = logs.includes(id);
+            label = isDone ? '✓ DECRYPTED' : '○ UNREAD';
+          } else if (cat === 'quest') {
+            isDone = claimed.includes(id);
+            label = isDone ? '✓ CLAIMED' : '○ INCOMPLETE';
+          } else if (cat === 'coliseum') {
+            isDone = colWave >= Number(id);
+            label = isDone ? '✓ CLEARED' : '○ UNCLEARED';
+          } else if (cat === 'trophy') {
+            isDone = achs.includes(id);
+            label = isDone ? '✓ UNLOCKED' : '○ LOCKED';
+          } else if (cat === 'ending') {
+            isDone = endingsSeen.includes(id);
+            const vCount = Object.keys(window.FW2.Endings.DIFF_VARIANTS || {}).filter(mk => endVars.includes(`${id}__${mk}`)).length;
+            label = isDone ? `✓ UNLOCKED (${vCount}/5 modes)` : '○ LOCKED';
+            card.querySelectorAll('.wiki-var-chip').forEach(ch => {
+              ch.classList.toggle('unlocked', endVars.includes(ch.dataset.varId));
+            });
+          } else if (cat === 'flag') {
+            isDone = flags.includes(id);
+            label = isDone ? '✓ SURVIVED' : '○ NOT DONE';
+          }
+
+          bump(cat, isDone);
+          card.classList.toggle('is-done', isDone && !isDead);
+          card.classList.toggle('is-dead', isDead);
+          card.classList.toggle('is-missing', !isDone);
+          const ss = card.querySelector('.wiki-status-slot');
+          if (ss) {
+            ss.innerHTML = '';
+            ss.appendChild(el('span', 'wiki-status-badge ' + (isDead ? 'dead' : isDone ? 'done' : ''), label));
+          }
+        });
+
+        const totalAll = Object.values(totals).reduce((a, b) => a + b, 0);
+        const doneAll = Object.values(dones).reduce((a, b) => a + b, 0);
+        const pct = totalAll ? Math.round((doneAll / totalAll) * 100) : 0;
+        const zName = (maps[st.currentMap] && maps[st.currentMap].name) || st.currentMap;
+        const modeLabel = MODE_LABELS[st.difficulty] || 'Normal';
+        saveMetaEl.textContent = `Slot ${slot} · ${modeLabel} · ${zName} · ${st.tokens || 0} T · ${st.battlesWon || 0} Wins · ${st.skillPoints || 0} SP${dead.length ? ` · ☠ ${dead.length} Dead` : ''} · Overall ${doneAll}/${totalAll} (${pct}%)`;
+        overallWrap.hidden = false;
+        overallFill.style.width = `${pct}%`;
+
+        // Update section header badges with live X / Y counts
+        const setSec = (secId, txt) => {
+          const b = document.querySelector(`[data-section-badge="${secId}"]`);
+          if (b) b.textContent = txt;
+        };
+        setSec('sec-heroes', `${dones.hero || 0} / ${totals.hero || 0} Unlocked`);
+        setSec('sec-zones', `${dones.zone || 0} / ${totals.zone || 0} Discovered`);
+        setSec('sec-enemies', `${dones.enemy || 0} / ${totals.enemy || 0} Found`);
+        setSec('sec-gear', `${(dones.chip || 0) + (dones.byte || 0) + (dones.item || 0)} / ${(totals.chip || 0) + (totals.byte || 0) + (totals.item || 0)} Owned`);
+        setSec('sec-skills', `${dones.skill || 0} / ${totals.skill || 0} Learned`);
+        setSec('sec-clocks', `${dones.clock || 0}/${totals.clock || 0} Clocks · ${dones.log || 0}/${totals.log || 0} Logs`);
+        setSec('sec-quests', `${dones.quest || 0}/${totals.quest || 0} Quests · ${dones.coliseum || 0}/${totals.coliseum || 0} Rounds`);
+        setSec('sec-trophies', `${dones.trophy || 0} / ${totals.trophy || 0} Unlocked`);
+        setSec('sec-endings', `${dones.ending || 0} / ${totals.ending || 0} Endings · ${endVars.length}/250 Variants`);
+
+        // Summary pills
+        const pillDefs = [
+          ['Heroes', dones.hero || 0, totals.hero || 0],
+          ['Zones', dones.zone || 0, totals.zone || 0],
+          ['Foes', dones.enemy || 0, totals.enemy || 0],
+          ['Chips', dones.chip || 0, totals.chip || 0],
+          ['Bytes', dones.byte || 0, totals.byte || 0],
+          ['Items', dones.item || 0, totals.item || 0],
+          ['Skills', dones.skill || 0, totals.skill || 0],
+          ['Clocks', dones.clock || 0, totals.clock || 0],
+          ['Logs', dones.log || 0, totals.log || 0],
+          ['Quests', dones.quest || 0, totals.quest || 0],
+          ['Coliseum', dones.coliseum || 0, totals.coliseum || 0],
+          ['Trophies', dones.trophy || 0, totals.trophy || 0],
+          ['Endings', dones.ending || 0, totals.ending || 0],
+          ['Variants', endVars.length, 250]
+        ];
+        progGrid.innerHTML = '';
+        progGrid.hidden = false;
+        pillDefs.forEach(([name, d, t]) => {
+          progGrid.appendChild(el('span', 'wiki-prog-pill' + (t > 0 && d >= t ? ' complete' : ''), `${name} ${d}/${t}`));
+        });
+
+        applyFilters();
+      }
+
+      saveSelect.addEventListener('change', applySaveProgress);
+      statusFilter.addEventListener('change', applyFilters);
+      search.addEventListener('input', applyFilters);
+      document.getElementById('wiki-refresh-save').addEventListener('click', () => {
+        populateSaveDropdown(saveSelect.value);
+        applySaveProgress();
       });
+      window.addEventListener('storage', (e) => {
+        if (e.key && e.key.startsWith(SAVE_PREFIX)) {
+          populateSaveDropdown(saveSelect.value);
+          applySaveProgress();
+        }
+      });
+
+      populateSaveDropdown();
+      applySaveProgress();
     })();
   </script>
 </body>

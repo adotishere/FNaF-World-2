@@ -13,6 +13,7 @@
     dialogueQueue: [],
     dialogueIndex: 0,
     dialogueDone: null,
+    dialogueLocked: false,
     typeTimer: null,
     fullLine: '',
     currentPartyTab: 'roster',
@@ -173,7 +174,7 @@
         if (adExemptIds.has(btn.id)) return;
         if (btn.closest('#ad-dialog') || btn.closest('#cheat-dialog') || btn.closest('#store-dialog') || btn.closest('#pause-dialog')) return;
         const s = window.FW2.Game.state;
-        if (!s || s.noAds || document.getElementById('ad-dialog').open) return;
+        if (!s || s.noAds || this.dialogueLocked || document.getElementById('ad-dialog').open) return;
         if (!document.getElementById('challenger-flash').hidden || !document.getElementById('wasted-overlay').hidden) return;
         // Call synchronously inside user click gesture so browsers allow real video AUDIO unmuted!
         this.showParodyAd();
@@ -343,12 +344,16 @@
     },
 
     // --- DIALOGUE ---
-    startDialogue(lines, onDone = null) {
+    startDialogue(lines, onDone = null, opts = null) {
       if (!lines || !lines.length) { if (onDone) onDone(); return; }
       this.dialogueQueue = lines;
       this.dialogueIndex = 0;
       this.dialogueDone = onDone;
-      document.getElementById('dialogue-box').hidden = false;
+      this.dialogueLocked = !!(opts && opts.locked);
+      const box = document.getElementById('dialogue-box');
+      box.hidden = false;
+      box.classList.toggle('dialogue-locked', this.dialogueLocked);
+      document.body.classList.toggle('dialogue-lock-active', this.dialogueLocked);
       document.getElementById('overworld-party-strip').hidden = true;
       this.showDialogueLine();
     },
@@ -409,15 +414,24 @@
       if (line && line.choices && line.choices.length) return;
       this.dialogueIndex++;
       if (this.dialogueIndex >= this.dialogueQueue.length) {
-        this.closeDialogue(true);
+        this.closeDialogue(true, true);
       } else {
         this.showDialogueLine();
       }
     },
 
-    closeDialogue(runCallback = true) {
+    closeDialogue(runCallback = true, force = false) {
+      if (this.dialogueLocked && !force) {
+        this.toast('🔒 Locked! Finish all remaining lines!', 'red');
+        window.FW2.Audio.sfx('cancel');
+        return;
+      }
       if (this.typeTimer) { clearInterval(this.typeTimer); this.typeTimer = null; }
-      document.getElementById('dialogue-box').hidden = true;
+      this.dialogueLocked = false;
+      const box = document.getElementById('dialogue-box');
+      box.hidden = true;
+      box.classList.remove('dialogue-locked');
+      document.body.classList.remove('dialogue-lock-active');
       if (window.FW2.Game.mode === 'overworld') {
         document.getElementById('overworld-party-strip').hidden = false;
       }

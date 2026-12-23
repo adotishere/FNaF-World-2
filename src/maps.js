@@ -54,6 +54,7 @@
         fountains: [{ x: 5, y: 11 }],
         npcs: [
           { id: 'fredbear', name: 'Fredbear', sprite: 'fredbear', x: 5, y: 5, kind: 'fredbear' },
+          { id: 'npc_ramble', name: 'Old Man Ramble', sprite: 'omc', x: 8, y: 9, kind: 'ramble' },
           { id: 'lolbit_hills', name: 'Lolbit', sprite: 'lolbit', x: 8, y: 4, kind: 'shop' },
           { id: 'recruit_tb', name: 'Toy Bonnie', sprite: 'toy_bonnie', x: 14, y: 3, kind: 'recruit', charId: 'toy_bonnie' },
           { id: 'recruit_tf', name: 'Toy Freddy', sprite: 'toy_freddy', x: 18, y: 2, kind: 'recruit', charId: 'toy_freddy' }

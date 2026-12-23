@@ -66,25 +66,44 @@
       };
     },
 
+    syncAlliesHp(state) {
+      const nuz = this.isNuzlocke(state);
+      for (const a of this.allies) {
+        if (!state.roster[a.id]) continue;
+        state.roster[a.id].hp = Math.max(0, a.hp);
+        if (nuz && a.hp <= 0) {
+          state.deadChars = state.deadChars || [];
+          if (!state.deadChars.includes(a.id)) state.deadChars.push(a.id);
+          state.activeParty = state.activeParty.filter(id => id !== a.id);
+        }
+      }
+    },
+
     getBackupTeam(state) {
       const dead = this.isNuzlocke(state) ? (state.deadChars || []) : [];
-      const others = state.unlockedChars.filter(id => !this.allies.some(a => a.id === id) && !dead.includes(id));
-      return others.slice(0, 4);
+      const currentIds = new Set(this.allies.map(a => a.id));
+      const aliveReserve = id =>
+        !currentIds.has(id) &&
+        !dead.includes(id) &&
+        !!(state.roster[id] && state.roster[id].hp > 0);
+      // Prioritize Team 1 (activeParty) so wiping/swapping on Team 2 always returns to Team 1 first
+      const team1First = state.activeParty.filter(aliveReserve);
+      const others = state.unlockedChars.filter(id => aliveReserve(id) && !team1First.includes(id));
+      return team1First.concat(others).slice(0, 4);
     },
 
     swapTeam(state) {
       if (!this.active || this.endingPhase) return;
       const backup = this.getBackupTeam(state);
       if (!backup.length) {
-        this.setBanner('No reserve heroes unlocked to swap in yet!');
+        this.setBanner('No living reserve heroes to swap in!');
         window.FW2.Audio.sfx('cancel');
         return;
       }
-      // Save current squad HP back to state
-      for (const a of this.allies) {
-        if (state.roster[a.id]) state.roster[a.id].hp = Math.max(0, a.hp);
-      }
-      this.teamIndex = 1 - this.teamIndex;
+      // Save current squad HP (and Nuzlocke permadeath) back to state
+      this.syncAlliesHp(state);
+      const returningToTeam1 = backup.some(id => state.activeParty.includes(id));
+      this.teamIndex = returningToTeam1 ? 0 : 1 - this.teamIndex;
       this.allies = backup.map((id, idx) => this.buildAlly(id, idx, state, 62 + Math.random() * 18));
       this.selectedAlly = -1;
       this.itemsOpen = false;
@@ -708,6 +727,12 @@
             state.roster[a.id].hp = Math.max(1, a.hp);
           }
         }
+        // In non-Nuzlocke, revive any KO'd reserve heroes at 1 HP after victory so they stay swappable
+        if (!nuz) {
+          for (const id of state.unlockedChars) {
+            if (state.roster[id] && state.roster[id].hp <= 0) state.roster[id].hp = 1;
+          }
+        }
         if (nuz && state.activeParty.length === 0) {
           const alive = state.unlockedChars.filter(id => !(state.deadChars || []).includes(id));
           if (alive.length) state.activeParty.push(alive[0]);
@@ -718,6 +743,26 @@
         );
         window.FW2.Audio.sfx(leveled.length ? 'levelup' : 'victory');
       } else if (this.livingAllies().length === 0) {
+        this.syncAlliesHp(state);
+        const reserve = this.getBackupTeam(state);
+        if (reserve.length > 0) {
+          const wasTeam2 = this.teamIndex === 1;
+          const returningToTeam1 = reserve.some(id => state.activeParty.includes(id));
+          this.teamIndex = returningToTeam1 ? 0 : 1 - this.teamIndex;
+          this.allies = reserve.map((id, idx) => this.buildAlly(id, idx, state, 62 + Math.random() * 18));
+          this.selectedAlly = -1;
+          this.itemsOpen = false;
+          for (const a of this.allies) this.spawnBurst(a.homeX, a.homeY, '#5be0ff', 14);
+          this.shake = Math.max(this.shake, 10);
+          this.setBanner(
+            `${wasTeam2 ? 'TEAM 2 WIPED!' : 'TEAM 1 WIPED!'} Swapping ${wasTeam2 ? 'back to' : 'in'} ${this.allies.map(a => a.name).join(' / ')}!`,
+            3.2
+          );
+          window.FW2.Audio.sfx('swap');
+          this.selectNextReadyAlly();
+          window.FW2.UI.refreshBattle(this, state);
+          return;
+        }
         this.endingPhase = 'lose';
         this.endingTimer = 1.4;
         this.setBanner('Your party was overwhelmed... retreating to safety!', 3.0);
